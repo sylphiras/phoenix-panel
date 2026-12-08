@@ -23,6 +23,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/hash"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
+	"github.com/sylphiras/phoenix-panel/internal/demo"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
 	"github.com/sylphiras/phoenix-panel/internal/session"
@@ -447,7 +448,7 @@ func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 func (h *Handler) sendResetLink(r *http.Request, email string) error {
 	ctx := r.Context()
 	u, err := h.findUser(ctx, "email", email)
-	if err != nil || u == nil {
+	if err != nil || u == nil || demo.IsUser(u) {
 		return err
 	}
 	var created time.Time
@@ -492,6 +493,9 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) error {
 	}
 	if u == nil {
 		return api.Display("DisplayException", msgResetUser)
+	}
+	if demo.IsUser(u) {
+		return api.Forbidden(demo.Message)
 	}
 	var rec struct {
 		Token     string    `db:"token"`

@@ -20,9 +20,13 @@
     Existing Pterodactyl panel: pass -Mode Pterodactyl -PterodactylEnv with a
     copy of its .env. Phoenix reuses its database; nothing in it is deleted.
 
-    When run interactively it asks what to do: install (or update), uninstall
-    or repair. -Install, -Uninstall and -Repair skip that question; with -Yes
-    or redirected input it installs.
+    When run interactively it asks what to do: install (or update), uninstall,
+    repair or install the public demo. -Install, -Uninstall, -Repair and -Demo
+    skip that question; with -Yes or redirected input it installs.
+
+    -Demo installs (or updates) Phoenix as the public demo: a read-only demo
+    account (-DemoUsername, -DemoPassword) is shown on the login page. It only
+    works on the official Phoenix demo server.
 
     Wings itself still needs Linux with Docker: only the panel runs on Windows.
     Option 4 (or -Wings) explains how to connect a Linux server's Wings to
@@ -69,7 +73,10 @@ param(
     [switch]$Install,
     [switch]$Uninstall,
     [switch]$Repair,
-    [switch]$Wings
+    [switch]$Wings,
+    [switch]$Demo,
+    [string]$DemoUsername = "demo",
+    [string]$DemoPassword = "Demo1234"
 )
 
 $ErrorActionPreference = "Stop"
@@ -169,7 +176,7 @@ Write-Host ""
 
 # ---- What to do ----
 
-$Action = if ($Wings) { "Wings" } elseif ($Uninstall) { "Uninstall" } elseif ($Repair) { "Repair" } elseif ($Install) { "Install" } else { "" }
+$Action = if ($Demo) { "Install" } elseif ($Wings) { "Wings" } elseif ($Uninstall) { "Uninstall" } elseif ($Repair) { "Repair" } elseif ($Install) { "Install" } else { "" }
 if (-not $Action) {
     if ($Interactive) {
         $installed = (Test-Path $Exe) -and (Test-Path $EnvFile)
@@ -178,6 +185,7 @@ if (-not $Action) {
         Write-Host "  2) Uninstall   remove the service, program files and firewall rules; keeps the database"
         Write-Host "  3) Repair      reinstall the program and service, fix permissions, restart"
         Write-Host "  4) Wings       how to connect Wings (it needs Linux with Docker, not Windows)"
+        Write-Host "  5) Public demo install a read-only demo for the public; official demo server only"
         Write-Host ""
         while (-not $Action) {
             $r = Ask "Choose an option" "" "1"
@@ -186,7 +194,8 @@ if (-not $Action) {
                 '^(2|uninstall)$' { $Action = "Uninstall" }
                 '^(3|repair)$' { $Action = "Repair" }
                 '^(4|wings)$' { $Action = "Wings" }
-                default { Warn "enter 1, 2, 3 or 4" }
+                '^(5|demo)$' { $Action = "Install"; $Demo = $true }
+                default { Warn "enter a number from 1 to 5" }
             }
         }
         Write-Host ""
@@ -236,6 +245,7 @@ if ($Action -eq "Uninstall") {
 # ---- Get the binary ----
 
 function Install-Binary {
+    if ($script:BinaryDone) { return }
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("phoenix-" + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $tmp | Out-Null
@@ -268,6 +278,7 @@ function Install-Binary {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
     Ok ("Installed " + (& $Exe version))
+    $script:BinaryDone = $true
 }
 
 # The service account (LocalService) may read the configuration and write
@@ -292,9 +303,36 @@ function Install-Service {
     if ($LASTEXITCODE -ne 0) { Die "the service did not start; see $LogDir\phoenix.log and the Windows Event Log" }
 }
 
+# ---- Public demo ----
+
+# Creates the read-only demo account, switches demo mode on and restarts
+# Phoenix. demo:enable checks again that this is the demo server.
+function Setup-Demo {
+    Info "Setting up the public demo"
+    Phx demo:enable -username $DemoUsername -password $DemoPassword
+    Set-DataDirPermissions
+    Restart-Service $ServiceName
+    Ok "Public demo is on: the login page shows the account $DemoUsername"
+}
+
+# Check before changing anything that this machine may run the demo. The
+# check needs phoenix.exe, so install it first and take it away again if it
+# was not here before.
+$HadExe = Test-Path $Exe
+if ($Demo) {
+    Install-Binary
+    if (-not ((& $Exe help 2>&1 | Out-String) -match 'demo:check')) { Die "this Phoenix release has no public demo mode; run the installer with a newer -Version" }
+    Info "Checking this is the official demo server"
+    & $Exe demo:check
+    if ($LASTEXITCODE -ne 0) {
+        if (-not $HadExe) { Remove-Item -Force $Exe -ErrorAction SilentlyContinue }
+        Die "the public demo can only be installed on the official Phoenix demo server. Choose Install for a normal panel."
+    }
+}
+
 # A configuration left by an uninstall (which keeps $DataDir by default)
 # holds the APP_KEY the database was encrypted with: reinstall on top of it.
-if ($Action -eq "Install" -and -not $Mode -and -not (Test-Path $Exe) -and (Test-Path $EnvFile) -and
+if ($Action -eq "Install" -and -not $Mode -and -not $HadExe -and (Test-Path $EnvFile) -and
     (Select-String -Path $EnvFile -Pattern '^APP_KEY=.+' -Quiet)) {
     Info "Found the configuration of an earlier install in ${DataDir}: reinstalling with it"
     $Action = "Repair"
@@ -313,18 +351,20 @@ if ($Action -eq "Repair") {
     Install-Service
     & $Exe service:status
     Ok "Phoenix is repaired and running"
+    if ($Demo) { Setup-Demo }
     exit 0
 }
 
 # ---- Update an existing install ----
 
-if ((Test-Path $Exe) -and (Test-Path $EnvFile) -and -not $Mode) {
+if ($HadExe -and (Test-Path $EnvFile) -and -not $Mode) {
     Info "Phoenix is already installed: updating it"
     Install-Binary
     Set-DataDirPermissions
     Phx migrate
     Install-Service
     Ok "Phoenix updated and restarted"
+    if ($Demo) { Setup-Demo }
     exit 0
 }
 
@@ -622,6 +662,8 @@ if ($healthPort) {
     }
 }
 
+if ($Demo) { Setup-Demo }
+
 # ---- Done ----
 
 Write-Host ""
@@ -637,6 +679,10 @@ if ($Mode -eq "Fresh") {
 }
 if ($Https -eq "LetsEncrypt") { Write-Host "  HTTPS:    the certificate is requested on the first visit; ports 80 and 443 must be reachable from the internet." }
 if ($Https -eq "Proxy") { Write-Host "  Proxy:    forward $Url to http://127.0.0.1:$Port (pass the Host and X-Forwarded-* headers)." }
+if ($Demo) {
+    Write-Host "  Demo:     $DemoUsername / $DemoPassword is shown on the login page and can only look, not change anything."
+    Write-Host "            Add it to a server (as owner or subuser) in the admin area to show that server."
+}
 Write-Host "  Config:   $EnvFile"
 Write-Host "  Logs:     $LogDir\phoenix.log"
 Write-Host "  Service:  Get-Service Phoenix  /  Restart-Service Phoenix"

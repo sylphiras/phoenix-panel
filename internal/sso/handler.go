@@ -20,6 +20,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/hash"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
+	"github.com/sylphiras/phoenix-panel/internal/demo"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
@@ -203,6 +204,10 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 	if link {
 		if u == nil {
 			http.Redirect(w, r, h.url("/auth/login"), http.StatusFound)
+			return
+		}
+		if demo.IsUser(u) { // the public demo account cannot be changed
+			h.fail(w, r, link, "unavailable")
 			return
 		}
 		st.UserID = u.ID

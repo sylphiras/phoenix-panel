@@ -24,6 +24,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
+	"github.com/sylphiras/phoenix-panel/internal/demo"
 	"github.com/sylphiras/phoenix-panel/internal/extensions"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
@@ -70,6 +71,7 @@ type Server struct {
 // need it.
 func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s := &Server{cfg: cfg, db: db, log: log}
+	demo.Configure(cfg.Demo.Enabled, cfg.Demo.Username)
 	if db == nil {
 		return s
 	}
@@ -373,6 +375,10 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		ID   string `json:"id"`
 		Name string `json:"name"`
 	}
+	type demoAccount struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
 	type features struct {
 		ServerSplitting bool `json:"server_splitting"`
 		NodeHealth      bool `json:"node_health"`
@@ -386,7 +392,12 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		Recaptcha     recaptcha  `json:"recaptcha"`
 		SSO           []provider `json:"sso"`
 		Features      features   `json:"features"`
+		// Demo holds the public demo account's sign-in details, or null.
+		Demo *demoAccount `json:"demo"`
 	}{Name: s.cfg.AppName, Version: version.Version, DefaultLocale: s.cfg.Locale, SSO: []provider{}}
+	if demo.Enabled() {
+		out.Demo = &demoAccount{Username: s.cfg.Demo.Username, Password: s.cfg.Demo.Password}
+	}
 	if s.settings != nil {
 		ctx := r.Context()
 		out.Name = s.settings.Get(ctx, "app:name")

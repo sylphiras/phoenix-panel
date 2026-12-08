@@ -17,6 +17,7 @@ import (
 
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
+	"github.com/sylphiras/phoenix-panel/internal/demo"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
 )
@@ -107,6 +108,11 @@ func (a *Authenticator) middleware(next http.Handler, twoFactor bool) http.Handl
 			api.WriteError(w, r, nil, err)
 			return
 		}
+		// The public demo account may look but not change anything.
+		if demo.IsUser(p.User) && !demo.ReadOnly(r.Method) {
+			api.WriteError(w, r, nil, api.Forbidden(demo.Message))
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
 	})
 }
@@ -182,7 +188,9 @@ func (a *Authenticator) checkTwoFactor(ctx context.Context, u *models.User) erro
 	if a.Settings != nil {
 		level = a.Settings.Get(ctx, "pterodactyl:auth:2fa_required")
 	}
-	if level == twoFactorNone || level == "" || level == "false" || u.UseTotp {
+	// The demo account cannot set up 2FA (it cannot change anything), so a
+	// panel-wide 2FA requirement would lock it out.
+	if level == twoFactorNone || level == "" || level == "false" || u.UseTotp || demo.IsUser(u) {
 		return nil
 	}
 	if level == twoFactorAdmin && !u.RootAdmin {

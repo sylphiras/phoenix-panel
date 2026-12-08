@@ -17,6 +17,7 @@ import (
 
 	"github.com/sylphiras/phoenix-panel/internal/activity"
 	"github.com/sylphiras/phoenix-panel/internal/api"
+	"github.com/sylphiras/phoenix-panel/internal/demo"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/orderedmap"
 	"github.com/sylphiras/phoenix-panel/internal/servers"
@@ -93,6 +94,9 @@ func srv(r *http.Request) *serverCtx { return r.Context().Value(serverCtxKey{}).
 // can is ServerPolicy: admins and the owner can do everything, subusers
 // what their permission list allows.
 func (sc *serverCtx) can(u *models.User, permission string) bool {
+	if demo.IsUser(u) {
+		return slices.Contains(userPermissions(sc, u), permission)
+	}
 	if u.RootAdmin || sc.Server.OwnerID == u.ID {
 		return true
 	}
@@ -717,6 +721,10 @@ func multiFieldServerFilter(value string) (string, []any) {
 
 // userPermissions is GetUserPermissionsService.
 func userPermissions(sc *serverCtx, u *models.User) []string {
+	return demo.ServerPermissions(u, ownPermissions(sc, u))
+}
+
+func ownPermissions(sc *serverCtx, u *models.User) []string {
 	if u.RootAdmin || u.ID == sc.Server.OwnerID {
 		p := []string{"*"}
 		if u.RootAdmin {
@@ -766,7 +774,7 @@ func (h *Handler) websocket(w http.ResponseWriter, r *http.Request) error {
 	}
 	token, err := h.nodeJWT(node, jwtOptions{
 		Expires: time.Now().Add(10 * time.Minute), User: u, IdentifiedBy: strconv.FormatUint(uint64(u.ID), 10) + sc.Server.UUID,
-		Claims: [][2]any{{"server_uuid", sc.Server.UUID}, {"permissions", perms}}, Scope: "websocket",
+		Claims: [][2]any{{"server_uuid", sc.Server.UUID}, {"permissions", demo.WebsocketPermissions(u, perms)}}, Scope: "websocket",
 	})
 	if err != nil {
 		return err

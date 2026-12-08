@@ -66,6 +66,9 @@ var commands = []command{
 	{"maintenance:prune-backups", "mark unfinished backups older than BACKUP_PRUNE_AGE minutes as failed", pruneBackups},
 	{"maintenance:prune-activity", "delete activity logs older than APP_ACTIVITY_PRUNE_DAYS days", pruneActivity},
 	{"db:seed", "add Pterodactyl's default nests and eggs, or update them to the bundled versions", dbSeed},
+	{"demo:enable", "turn this panel into the public demo with a read-only demo account (official demo server only)", demoEnable},
+	{"demo:check", "check this is the official demo server", demoCheck},
+	{"demo:disable", "turn the public demo mode off", demoDisable},
 	{"info", "show the panel's configuration", info},
 }
 

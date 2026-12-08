@@ -48,5 +48,6 @@
   "extensions": {
     "pageMissing": "This page does not exist, or its extension is disabled.",
     "forbidden": "You do not have permission to view this page."
-  }
+  },
+  "demoBanner": "This is a public demo: you can look around, but changes are turned off."
 }
