@@ -2,7 +2,8 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    # Both v1.2.3 and 1.2.3 style tags publish a release.
+    tags: ['v*', '[0-9]*']
 
 permissions:
   contents: write
