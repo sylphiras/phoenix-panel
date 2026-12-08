@@ -16,6 +16,7 @@ interface ServerResponse extends Item<Server> {
 
 export function ServerLayout() {
   const { t } = useTranslation('server')
+  const { t: tm } = useTranslation('monitoring')
   const { id = '' } = useParams()
   const location = useLocation()
   const extRoutes = useExtensionRoutes('server')
@@ -39,6 +40,7 @@ export function ServerLayout() {
   const can = (p: string) => permissions.includes('*') || permissions.includes(p)
   const tabs = [
     { to: '', label: t('tabs.console'), end: true, show: true },
+    { to: 'graphs', label: tm('tabs.graphs'), show: site?.features.graphs !== false },
     { to: 'files', label: t('tabs.files'), show: can('file.read') || can('file.read-content') },
     { to: 'databases', label: t('tabs.databases'), show: can('database.read') && server.feature_limits.databases !== 0 },
     { to: 'schedules', label: t('tabs.schedules'), show: can('schedule.read') },
@@ -48,6 +50,7 @@ export function ServerLayout() {
     { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
     { to: 'settings', label: t('tabs.settings'), show: true },
     { to: 'split', label: t('tabs.split'), show: !!site?.features.server_splitting && (q.data.meta.is_server_owner || !!user?.admin) },
+    { to: 'alerts', label: tm('tabs.alerts'), show: (!!site?.features.server_alerts && q.data.meta.is_server_owner) || !!user?.admin },
     { to: 'activity', label: t('tabs.activity'), show: can('activity.read') },
     ...extRoutes
       .filter(({ route }) => route.name)

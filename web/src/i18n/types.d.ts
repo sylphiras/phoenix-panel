@@ -5,6 +5,7 @@ import type admin from '../locales/en/admin.json'
 import type auth from '../locales/en/auth.json'
 import type common from '../locales/en/common.json'
 import type dashboard from '../locales/en/dashboard.json'
+import type monitoring from '../locales/en/monitoring.json'
 import type server from '../locales/en/server.json'
 
 declare module 'i18next' {
@@ -17,6 +18,7 @@ declare module 'i18next' {
       server: typeof server
       account: typeof account
       admin: typeof admin
+      monitoring: typeof monitoring
     }
   }
 }

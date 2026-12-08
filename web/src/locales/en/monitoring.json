@@ -1,0 +1,102 @@
+{
+  "tabs": {
+    "graphs": "Graphs",
+    "alerts": "Alerts"
+  },
+  "graphs": {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "disk": "Disk",
+    "network": "Network",
+    "inbound": "In",
+    "outbound": "Out",
+    "range": "Time range",
+    "ranges": {
+      "1h": "1 hour",
+      "6h": "6 hours",
+      "24h": "24 hours",
+      "7d": "7 days",
+      "30d": "30 days"
+    },
+    "live": "Live",
+    "history": "History is kept for {{days}} days",
+    "limit": "Limit {{value}}",
+    "empty": "No data for this time yet",
+    "disabled": "Resource graphs are turned off on this panel.",
+    "cpuAria": "CPU use over time",
+    "memoryAria": "Memory use over time",
+    "networkAria": "Network traffic over time",
+    "diskAria": "Disk use over time"
+  },
+  "alerts": {
+    "title": "Alert webhooks",
+    "hint": "Send a message to Discord or any webhook URL when the server crashes, uses too much CPU, memory or disk, or its node goes offline.",
+    "adminHint": "These webhooks get alerts for every server and node on the panel. Server owners can also add webhooks for their own servers.",
+    "add": "Add webhook",
+    "edit": "Edit webhook",
+    "empty": "No webhooks yet",
+    "emptyBody": "Add a Discord webhook to get alerts in a channel.",
+    "name": "Name",
+    "namePlaceholder": "Alerts channel",
+    "url": "Webhook URL",
+    "urlHint": "In Discord: Server settings › Integrations › Webhooks › New webhook › Copy webhook URL.",
+    "urlKeep": "Leave empty to keep the current URL.",
+    "format": "Format",
+    "formats": {
+      "discord": "Discord",
+      "json": "JSON (any webhook)"
+    },
+    "events": "Send alerts for",
+    "eventNames": {
+      "crash": "Crashes",
+      "usage": "High CPU, memory or disk use",
+      "node": "Node offline and back online"
+    },
+    "thresholds": "Usage thresholds",
+    "thresholdsHint": "Percent of the server's limit. Leave empty to use the panel default ({{cpu}}% CPU, {{memory}}% memory, {{disk}}% disk).",
+    "enabled": "Enabled",
+    "paused": "Paused",
+    "test": "Send test",
+    "testSent": "Test sent (HTTP {{status}}).",
+    "lastSent": "Last sent",
+    "never": "Never",
+    "failed": "Failed",
+    "delete": "Delete webhook",
+    "deleteBody": "Alerts will no longer be sent to {{name}}.",
+    "limitReached": "This server has the most webhooks it can have ({{max}}).",
+    "recent": "Recent alerts",
+    "recentEmpty": "No alerts sent yet",
+    "off": "Alerts are turned off on this panel.",
+    "kinds": {
+      "server_crash": "Crash",
+      "high_usage": "High usage",
+      "node_offline": "Node offline",
+      "node_online": "Node online",
+      "test": "Test"
+    }
+  },
+  "settings": {
+    "section": "Graphs & alerts",
+    "graphsTitle": "Resource graphs",
+    "graphsHint": "Records each server's CPU, memory, disk and network use from Wings, for the Graphs tab of every server.",
+    "graphsEnabled": "Record resource history",
+    "interval": "Sample interval",
+    "intervalHint": "Seconds between samples (15 to 3600).",
+    "retention": "Keep history for",
+    "retentionHint": "Days (1 to 90). Older samples are deleted.",
+    "alertsTitle": "Alerts",
+    "alertsHint": "Webhook alerts for crashes, high usage and nodes going offline. Node offline alerts need node health checks turned on.",
+    "alertsEnabled": "Send alerts",
+    "serverWebhooks": "Let server owners add their own webhooks",
+    "cpu": "CPU threshold",
+    "memory": "Memory threshold",
+    "disk": "Disk threshold",
+    "percent": "Percent of the server's limit",
+    "duration": "High for at least",
+    "durationHint": "Minutes CPU or memory must stay above the threshold (0 alerts at once).",
+    "cooldown": "Repeat after",
+    "cooldownHint": "Minutes before the same alert is sent again.",
+    "nodeFailures": "Failed checks before a node is offline",
+    "nodeFailuresHint": "Node health checks in a row that must fail."
+  }
+}
