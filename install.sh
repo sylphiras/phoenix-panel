@@ -167,12 +167,16 @@ done
 
 [ "$(id -u)" -eq 0 ] || die "run this script as root (for example with sudo)"
 [ -r /etc/os-release ] || die "cannot detect the operating system (/etc/os-release is missing)"
-# shellcheck disable=SC1091
-. /etc/os-release
-case "${ID:-}:${ID_LIKE:-}" in
+# Read os-release in a subshell: it defines VERSION (e.g. "24.04.3 LTS (Noble
+# Numbat)"), which would otherwise overwrite the release to download.
+os_field() { (. /etc/os-release && eval "printf '%s' \"\${$1:-}\""); }
+OS_ID=$(os_field ID)
+OS_ID_LIKE=$(os_field ID_LIKE)
+OS_NAME=$(os_field PRETTY_NAME)
+case "$OS_ID:$OS_ID_LIKE" in
   ubuntu:* | debian:* | *:*debian*) PKG=apt ;;
   rhel:* | rocky:* | almalinux:* | centos:* | fedora:* | *:*rhel* | *:*fedora*) PKG=dnf ;;
-  *) die "unsupported system ${PRETTY_NAME:-unknown}; Phoenix supports Debian, Ubuntu and RHEL-compatible systems" ;;
+  *) die "unsupported system ${OS_NAME:-unknown}; Phoenix supports Debian, Ubuntu and RHEL-compatible systems" ;;
 esac
 case "$(uname -m)" in
   x86_64 | amd64) ARCH=amd64 ;;
@@ -296,7 +300,33 @@ if [ "$MODE" = pterodactyl ]; then
     default_domain=${default_domain%%:*}
   fi
 fi
-ask TIMEZONE "Timezone" "${default_tz:-UTC}"
+# Turn what people commonly type into an IANA zone, and re-ask for anything
+# unknown. "EST" alone is a fixed UTC-5 zone with no daylight saving time.
+normalize_tz() {
+  case "${1^^}" in
+    EST | EDT | ET | EST5EDT) echo America/New_York ;;
+    CST | CDT | CT | CST6CDT) echo America/Chicago ;;
+    MST | MDT | MT | MST7MDT) echo America/Denver ;;
+    PST | PDT | PT | PST8PDT) echo America/Los_Angeles ;;
+    AKST | AKDT) echo America/Anchorage ;;
+    HST) echo Pacific/Honolulu ;;
+    BST) echo Europe/London ;;
+    CET | CEST) echo Europe/Berlin ;;
+    GMT | UTC | Z | ETC/UTC) echo UTC ;;
+    *) echo "$1" ;;
+  esac
+}
+valid_tz() { [ -f "/usr/share/zoneinfo/$1" ] || [ ! -d /usr/share/zoneinfo ]; }
+while :; do
+  ask TIMEZONE "Timezone" "${default_tz:-UTC}"
+  tz=$(normalize_tz "$TIMEZONE")
+  [ "$tz" != "$TIMEZONE" ] && info "Using timezone $tz for $TIMEZONE"
+  TIMEZONE=$tz
+  valid_tz "$TIMEZONE" && break
+  if [ "$ASSUME_YES" = yes ] || [ -z "$TTY" ]; then die "unknown timezone $TIMEZONE (use a name like America/New_York or Europe/Berlin)"; fi
+  warn "unknown timezone $TIMEZONE; use a name like America/New_York or Europe/Berlin"
+  TIMEZONE=""
+done
 ask DOMAIN "Domain or IP address of the panel" "$default_domain"
 yes_no USE_NGINX "Set up nginx as a reverse proxy" yes
 if [ "$USE_NGINX" = yes ]; then
