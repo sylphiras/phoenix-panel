@@ -50,11 +50,13 @@ type Config struct {
 	ClientAllocationsRangeStart string
 	ClientAllocationsRangeEnd   string
 	// Backup settings (config/backups.php).
-	BackupThrottleLimit                                             int
-	BackupThrottlePeriod                                            int
-	BackupPresignMinutes                                            int
-	BackupMaxPartSize                                               int64
-	BackupPruneAge                                                  int
+	BackupThrottleLimit  int
+	BackupThrottlePeriod int
+	BackupPresignMinutes int
+	BackupMaxPartSize    int64
+	BackupPruneAge       int
+	// ActivityPruneDays is APP_ACTIVITY_PRUNE_DAYS; 0 keeps activity forever.
+	ActivityPruneDays                                               int
 	S3Region, S3Key, S3Secret, S3Bucket, S3Endpoint, S3StorageClass string
 	S3PathStyle, S3Accelerate                                       bool
 
@@ -162,6 +164,7 @@ func Load(envFile string) (*Config, error) {
 	cfg.BackupPresignMinutes = envInt("BACKUP_PRESIGNED_URL_LIFESPAN", 60)
 	cfg.BackupMaxPartSize = int64(envInt("BACKUP_MAX_PART_SIZE", 5*1024*1024*1024))
 	cfg.BackupPruneAge = envInt("BACKUP_PRUNE_AGE", 360)
+	cfg.ActivityPruneDays = envInt("APP_ACTIVITY_PRUNE_DAYS", 90)
 	cfg.S3Region = os.Getenv("AWS_DEFAULT_REGION")
 	cfg.S3Key = os.Getenv("AWS_ACCESS_KEY_ID")
 	cfg.S3Secret = os.Getenv("AWS_SECRET_ACCESS_KEY")

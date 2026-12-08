@@ -23,6 +23,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/database"
+	"github.com/sylphiras/phoenix-panel/internal/maintenance"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/nodes"
 	"github.com/sylphiras/phoenix-panel/internal/users"
@@ -52,6 +53,8 @@ var commands = []command{
 	{"location:delete", "delete a location without nodes", locationDelete},
 	{"node:list", "list nodes", nodeList},
 	{"node:configuration", "print a node's Wings configuration", nodeConfiguration},
+	{"maintenance:prune-backups", "mark unfinished backups older than BACKUP_PRUNE_AGE minutes as failed", pruneBackups},
+	{"maintenance:prune-activity", "delete activity logs older than APP_ACTIVITY_PRUNE_DAYS days", pruneActivity},
 	{"info", "show the panel's configuration", info},
 }
 
@@ -678,3 +681,58 @@ func info(ctx context.Context, g *globals, _ []string) error {
 	return tw.Flush()
 }
 
+
+// ---- Maintenance (these also run automatically while `serve` is up) ----
+
+func pruneBackups(ctx context.Context, g *globals, args []string) error {
+	fs := newFlags("maintenance:prune-backups")
+	age := fs.Int("prune-age", 0, "minutes (default BACKUP_PRUNE_AGE, 360)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, db, err := openDB(ctx, g)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	since := cfg.BackupPruneAge
+	if *age != 0 {
+		since = *age
+	}
+	if since <= 0 {
+		return errors.New(`the "--prune-age" argument must be a value greater than 0`)
+	}
+	n, err := maintenance.PruneOrphanedBackups(ctx, db, since, time.Now())
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		fmt.Println("There are no orphaned backups to be marked as failed.")
+	} else {
+		fmt.Printf("Marked %d uncompleted backups that are older than %d minutes as failed.\n", n, since)
+	}
+	return nil
+}
+
+func pruneActivity(ctx context.Context, g *globals, args []string) error {
+	fs := newFlags("maintenance:prune-activity")
+	days := fs.Int("days", 0, "days (default APP_ACTIVITY_PRUNE_DAYS, 90)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, db, err := openDB(ctx, g)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	d := cfg.ActivityPruneDays
+	if *days != 0 {
+		d = *days
+	}
+	n, err := maintenance.PruneActivity(ctx, db, d, time.Now())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Deleted %d activity log entries older than %d days.\n", n, d)
+	return nil
+}

@@ -25,6 +25,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
+	"github.com/sylphiras/phoenix-panel/internal/maintenance"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
 	"github.com/sylphiras/phoenix-panel/internal/remote"
@@ -107,6 +108,9 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 func (s *Server) Background(ctx context.Context) {
 	if s.schedules != nil {
 		go s.schedules.Loop(ctx)
+	}
+	if s.db != nil {
+		go maintenance.Loop(ctx, s.db, s.log, s.cfg.BackupPruneAge, s.cfg.ActivityPruneDays)
 	}
 	if s.sessions == nil {
 		return
