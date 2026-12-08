@@ -77,6 +77,7 @@
     "server.task.delete": "Deleted a task for the :name schedule",
     "server.split.create": "Split :name off this server",
     "server.split.delete": "Merged split server :name back into this server",
+    "server.version.switch": "Switched to :loader :version (build :build)",
     "server.settings.rename": "Renamed the server from :old to :new",
     "server.settings.description": "Changed the server description from :old to :new",
     "server.startup.edit": "Changed the :variable variable from \":old\" to \":new\"",

@@ -20,6 +20,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
 	"github.com/sylphiras/phoenix-panel/internal/hashids"
+	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
@@ -52,6 +53,8 @@ type Handler struct {
 	Schedules *schedules.Runner
 	// Databases manages server databases.
 	Databases *databases.Manager
+	// Versions switches Minecraft versions (Phoenix).
+	Versions *mcversions.Service
 
 	hashidsOnce sync.Once
 	hashidsEnc  *hashids.Hashids
@@ -179,6 +182,9 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Get("/splits", h.w(h.listSplits))
 	r.With(resourceLimit("split", 3, time.Minute)).Post("/splits", h.w(h.storeSplit))
 	r.Delete("/splits/{split}", h.w(h.deleteSplit))
+
+	// Phoenix: Minecraft version switcher.
+	r.Route("/versions", h.versionRoutes)
 
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))

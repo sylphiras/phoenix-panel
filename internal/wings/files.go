@@ -110,3 +110,12 @@ func (c *Client) PullFile(ctx context.Context, n *models.Node, serverUUID, fileU
 	}
 	return c.call(ctx, n, http.MethodPost, filesPath(serverUUID, "pull"), payload)
 }
+
+// PullFileWait is POST files/pull in the foreground: Wings answers once the
+// download is written, so the caller can run the next step. Downloads of
+// large modded servers take a while, hence the long timeout.
+func (c *Client) PullFileWait(ctx context.Context, n *models.Node, serverUUID, fileURL, dir, filename string) error {
+	_, _, err := c.Do(ctx, n, Request{Method: http.MethodPost, Path: filesPath(serverUUID, "pull"), Timeout: 30 * time.Minute,
+		JSON: map[string]any{"url": fileURL, "root": dir, "file_name": filename, "use_header": false, "foreground": true}})
+	return err
+}
