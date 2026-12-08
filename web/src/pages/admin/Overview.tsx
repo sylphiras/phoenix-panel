@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Card } from '../../components/ui'
 import { useQuery, type List } from '../../lib/api'
-import { A } from './common'
+import { A, P, type Data } from './common'
 
 function Stat({ label, url, to }: { label: string; url: string; to: string }) {
   const q = useQuery<List<unknown>>(`${url}?per_page=1`)
@@ -17,8 +17,23 @@ function Stat({ label, url, to }: { label: string; url: string; to: string }) {
 export function AdminOverview() {
   const { t } = useTranslation('admin')
   const meta = useQuery<{ version: string }>('/api/phoenix/meta')
+  const v = useQuery<Data<{ current: string; latest: string | null; update_available: boolean; url: string | null }>>(`${P}/version`)
+  const latest = v.data?.data
   return (
     <div className="space-y-6">
+      {latest?.update_available && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ember-500/30 bg-ember-500/10 px-5 py-4 text-sm">
+          <p className="text-zinc-200">{t('overview.updateAvailable', { latest: latest.latest, current: latest.current })}</p>
+          <div className="flex items-center gap-4">
+            <code className="rounded-lg bg-black/30 px-2 py-1 text-xs text-zinc-300">{t('overview.updateCommand')}</code>
+            {latest.url && (
+              <a href={latest.url} target="_blank" rel="noreferrer" className="text-ember-400 hover:underline">
+                {t('overview.releaseNotes')}
+              </a>
+            )}
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat label={t('tabs.servers')} url={`${A}/servers`} to="/admin/servers" />
         <Stat label={t('tabs.users')} url={`${A}/users`} to="/admin/users" />
@@ -30,7 +45,10 @@ export function AdminOverview() {
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-zinc-500">{t('overview.version')}</dt>
-            <dd className="font-mono text-zinc-200">{meta.data?.version ?? '–'}</dd>
+            <dd className="font-mono text-zinc-200">
+              {meta.data?.version ?? '–'}
+              {latest?.latest && !latest.update_available && <span className="ms-2 font-sans text-xs text-emerald-400">{t('overview.upToDate')}</span>}
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-zinc-500">{t('overview.compat')}</dt>

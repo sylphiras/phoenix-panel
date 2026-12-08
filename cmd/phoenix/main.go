@@ -17,11 +17,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/database"
+	"github.com/sylphiras/phoenix-panel/internal/eggs"
 	"github.com/sylphiras/phoenix-panel/internal/server"
 	"github.com/sylphiras/phoenix-panel/internal/version"
 
@@ -110,6 +112,15 @@ func migrate(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return err
 	}
 	log.Info("database ready", "existing_pterodactyl", status.ExistingPterodactyl, "applied", len(status.Applied))
+	// A database Phoenix just created gets Pterodactyl's default nests and
+	// eggs, as `php artisan migrate --seed` does on a new panel.
+	if slices.Contains(status.Applied, database.BaselineVersion) {
+		res, err := eggs.Seed(ctx, db)
+		if err != nil {
+			return fmt.Errorf("adding the default eggs: %w", err)
+		}
+		log.Info("added the default nests and eggs", "nests", res.NestsCreated, "eggs", res.EggsCreated)
+	}
 	return nil
 }
 

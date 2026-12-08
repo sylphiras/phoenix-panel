@@ -54,8 +54,15 @@ phoenix -env /etc/phoenix/.env environment:setup    # URL, timezone, listen addr
 phoenix -env /etc/phoenix/.env environment:database # MySQL connection
 phoenix -env /etc/phoenix/.env environment:mail     # SMTP
 phoenix -env /etc/phoenix/.env node:configuration 1 # Wings config.yml for a node
+phoenix -env /etc/phoenix/.env db:seed              # add or update the default eggs
 phoenix help                                        # everything else
 ```
+
+A new database gets Pterodactyl's default nests and eggs (Minecraft, Source
+Engine, Voice Servers, Rust) automatically. New nodes can be set up with the
+**Auto-deploy** button on the node page, which gives a one-line
+`wings configure` command. The admin overview says when a new Phoenix
+release is out (set `PHOENIX_UPDATE_CHECK=false` to turn that check off).
 
 Housekeeping that Pterodactyl runs from cron (marking stuck backups as
 failed after `BACKUP_PRUNE_AGE` minutes, deleting activity older than

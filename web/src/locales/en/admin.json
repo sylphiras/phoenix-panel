@@ -17,7 +17,11 @@
     "system": "System",
     "version": "Phoenix version",
     "compat": "Compatibility",
-    "compatBody": "Uses the Pterodactyl database, API and Wings unchanged."
+    "compatBody": "Uses the Pterodactyl database, API and Wings unchanged.",
+    "updateAvailable": "Phoenix {{latest}} is available. You are running {{current}}.",
+    "updateCommand": "Update: run the installer again",
+    "releaseNotes": "Release notes",
+    "upToDate": "Up to date"
   },
   "users": {
     "title": "Users",
@@ -92,7 +96,10 @@
     "configuration": "Wings configuration",
     "configurationHint": "Save this as /etc/pterodactyl/config.yml on the node (JSON is valid YAML).",
     "deleteTitle": "Delete node",
-    "deleteBody": "Delete {{name}}? Nodes with servers cannot be deleted."
+    "deleteBody": "Delete {{name}}? Nodes with servers cannot be deleted.",
+    "autoDeploy": "Auto-deploy",
+    "autoDeployHint": "Run this on the node after installing Wings. It downloads this node's configuration from the panel. The command contains an API key that can read and change nodes, so keep it private.",
+    "copy": "Copy"
   },
   "allocations": {
     "title": "Allocations ({{count}})",

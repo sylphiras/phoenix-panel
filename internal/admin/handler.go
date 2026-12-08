@@ -80,6 +80,9 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Patch("/eggs/{egg}/variables/{variable}", w(h.updateVariable))
 	r.Delete("/eggs/{egg}/variables/{variable}", w(h.deleteVariable))
 
+	r.Get("/version", w(h.versionInfo))
+	r.Post("/nodes/{node}/deploy-token", w(h.deployToken))
+
 	r.Get("/servers/{server}/mounts", w(h.serverMounts))
 	r.Post("/servers/{server}/mounts", w(h.addServerMount))
 	r.Delete("/servers/{server}/mounts/{mount}", w(h.deleteServerMount))

@@ -23,6 +23,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/database"
+	"github.com/sylphiras/phoenix-panel/internal/eggs"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/nodes"
@@ -55,6 +56,7 @@ var commands = []command{
 	{"node:configuration", "print a node's Wings configuration", nodeConfiguration},
 	{"maintenance:prune-backups", "mark unfinished backups older than BACKUP_PRUNE_AGE minutes as failed", pruneBackups},
 	{"maintenance:prune-activity", "delete activity logs older than APP_ACTIVITY_PRUNE_DAYS days", pruneActivity},
+	{"db:seed", "add Pterodactyl's default nests and eggs, or update them to the bundled versions", dbSeed},
 	{"info", "show the panel's configuration", info},
 }
 
@@ -734,5 +736,23 @@ func pruneActivity(ctx context.Context, g *globals, args []string) error {
 		return err
 	}
 	fmt.Printf("Deleted %d activity log entries older than %d days.\n", n, d)
+	return nil
+}
+
+func dbSeed(ctx context.Context, g *globals, args []string) error {
+	fs := newFlags("db:seed")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	_, db, err := openDB(ctx, g)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	res, err := eggs.Seed(ctx, db)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Default eggs: %d nests created, %d eggs created, %d eggs updated.\n", res.NestsCreated, res.EggsCreated, res.EggsUpdated)
 	return nil
 }

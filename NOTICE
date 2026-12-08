@@ -2,7 +2,8 @@ Phoenix is an independent rewrite and is not affiliated with or endorsed by
 the Pterodactyl project.
 
 internal/database/migrations/0001_pterodactyl_baseline.sql is derived from
-database/schema/mysql-schema.sql of the Pterodactyl Panel
+database/schema/mysql-schema.sql, and the default eggs in
+internal/eggs/seed/ are database/Seeders/eggs, of the Pterodactyl Panel
 (https://github.com/pterodactyl/panel), used under the MIT License:
 
   Copyright © Dane Everitt <dane@daneeveritt.com> and contributors

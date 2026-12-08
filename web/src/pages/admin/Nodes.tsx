@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, Table, Td, Textarea, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { mib } from '../../lib/format'
-import { A, num, type Location, type Node } from './common'
+import { A, P, num, type Location, type Node } from './common'
 
 export function AdminNodes() {
   const { t } = useTranslation('admin')
@@ -179,6 +179,7 @@ export function AdminNodeView() {
   const q = useQuery<Item<Node>>(url)
   const [editing, setEditing] = useState(false)
   const [config, setConfig] = useState<string>()
+  const [deploy, setDeploy] = useState<string>()
   const a = useAction()
   if (!q.data) return q.error ? <ErrorText>{q.error.message}</ErrorText> : <Loading />
   const n = q.data.attributes
@@ -196,6 +197,14 @@ export function AdminNodeView() {
         }
         actions={
           <>
+            <Button
+              size="sm"
+              variant="primary"
+              busy={a.busy}
+              onClick={() => a.run(async () => setDeploy((await api.post<{ command: string }>(`${P}/nodes/${n.id}/deploy-token`)).command))}
+            >
+              {t('nodes.autoDeploy')}
+            </Button>
             <Button size="sm" busy={a.busy} onClick={() => a.run(async () => setConfig(JSON.stringify(await api.get(`${url}/configuration`), null, 2)))}>
               {t('nodes.configuration')}
             </Button>
@@ -233,6 +242,15 @@ export function AdminNodeView() {
       </Card>
       <Allocations url={`${url}/allocations`} />
       {editing && <NodeModal node={n} onClose={() => setEditing(false)} onSaved={q.reload} />}
+      <Modal open={!!deploy} wide title={t('nodes.autoDeploy')} onClose={() => setDeploy(undefined)}>
+        <p className="mb-3 text-sm text-zinc-400">{t('nodes.autoDeployHint')}</p>
+        <pre className="overflow-auto rounded-xl bg-ink-950 p-4 font-mono text-xs break-all whitespace-pre-wrap text-zinc-300">{deploy}</pre>
+        <div className="mt-3 flex justify-end">
+          <Button size="sm" onClick={() => void navigator.clipboard.writeText(deploy ?? '')}>
+            {t('nodes.copy')}
+          </Button>
+        </div>
+      </Modal>
       <Modal open={!!config} wide title={t('nodes.configuration')} onClose={() => setConfig(undefined)}>
         <p className="mb-3 text-sm text-zinc-400">{t('nodes.configurationHint')}</p>
         <pre className="max-h-[60vh] overflow-auto rounded-xl bg-ink-950 p-4 font-mono text-xs text-zinc-300">{config}</pre>
