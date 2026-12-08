@@ -10,6 +10,13 @@ Each case is {"name", "method", "path", "body"?, "normalize"?: [keys],
 replaced before comparing (for ids and timestamps that differ because both
 panels create their own rows). "{id}" in a cleanup path is replaced with the
 created object's attributes.id.
+
+A scenario is {"scenario": name, "normalize"?: [keys], "steps": [case...]}.
+Its steps run in order against Pterodactyl, then against Phoenix, so each
+panel works on its own rows. A step may have "capture": {"var": "dotted.path"}
+to save a value from its response; "{var}" in later paths and string body
+values is replaced with it. Steps with "compare": false only set things up. A case or step with
+"deviation": "why" documents an intentional difference and is not compared.
 """
 import json
 import sys
@@ -72,12 +79,77 @@ def diff(a, b, path=""):
     return out
 
 
+def lookup(value, path):
+    for part in path.split("."):
+        if isinstance(value, list):
+            value = value[int(part)]
+        elif isinstance(value, dict):
+            value = value.get(part)
+        else:
+            return None
+    return value
+
+
+def substitute(value, env):
+    if isinstance(value, dict):
+        return {k: substitute(v, env) for k, v in value.items()}
+    if isinstance(value, list):
+        return [substitute(v, env) for v in value]
+    if isinstance(value, str):
+        for k, v in env.items():
+            if value == "{" + k + "}":
+                return v
+            value = value.replace("{" + k + "}", str(v))
+    return value
+
+
+def run_scenario(base, token, scenario):
+    env, out = {}, []
+    for step in scenario["steps"]:
+        status, body = call(base, token, step["method"], substitute(step["path"], env), substitute(step.get("body"), env))
+        for var, path in step.get("capture", {}).items():
+            env[var] = lookup(body, path)
+        out.append((status, body))
+    return out
+
+
+def report(name, results, keys, hosts, deviation=None):
+    (s1, b1), (s2, b2) = [(s, normalize(b, keys, hosts)) for s, b in results]
+    if deviation:
+        # A known, intentional difference (usually a Pterodactyl bug).
+        print(f"dev  {name}: {deviation}")
+        return True
+    problems = []
+    if s1 != s2:
+        problems.append(f"status {s1} != {s2}")
+    problems += diff(b1, b2)
+    if problems:
+        print(f"FAIL {name}")
+        for p in problems[:15]:
+            print("   ", p)
+        return False
+    print(f"ok   {name}")
+    return True
+
+
 def main():
     ptero, phoenix, token, cases_file = sys.argv[1:5]
     cases = json.load(open(cases_file))
     hosts = [ptero, phoenix]
     failures = 0
+    total = 0
     for case in cases:
+        if "scenario" in case:
+            a = run_scenario(ptero, token, case)
+            b = run_scenario(phoenix, token, case)
+            keys = set(case.get("normalize", []))
+            for step, ra, rb in zip(case["steps"], a, b):
+                if step.get("compare", True):
+                    total += 1
+                    if not report(f"{case['scenario']}: {step['name']}", [ra, rb], keys | set(step.get("normalize", [])), hosts, step.get("deviation")):
+                        failures += 1
+            continue
+        total += 1
         results = []
         for base in (ptero, phoenix):
             status, body = call(base, token, case["method"], case["path"], case.get("body"))
@@ -85,20 +157,10 @@ def main():
                 c = case["cleanup"]
                 cid = (body.get("attributes") or {}).get("id")
                 call(base, token, c["method"], c["path"].replace("{id}", str(cid)))
-            results.append((status, normalize(body, set(case.get("normalize", [])), hosts)))
-        (s1, b1), (s2, b2) = results
-        problems = []
-        if s1 != s2:
-            problems.append(f"status {s1} != {s2}")
-        problems += diff(b1, b2)
-        if problems:
+            results.append((status, body))
+        if not report(case["name"], results, set(case.get("normalize", [])), hosts, case.get("deviation")):
             failures += 1
-            print(f"FAIL {case['name']}")
-            for p in problems[:15]:
-                print("   ", p)
-        else:
-            print(f"ok   {case['name']}")
-    print(f"\n{len(cases) - failures}/{len(cases)} cases match")
+    print(f"\n{total - failures}/{total} cases match")
     sys.exit(1 if failures else 0)
 
 

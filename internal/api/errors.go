@@ -20,7 +20,7 @@ type Error struct {
 	Status  int
 	Code    string
 	Detail  string
-	Meta    map[string]any
+	Meta    any
 	Headers map[string]string
 	// Extra holds additional error objects (validation errors carry one per
 	// failed rule).
@@ -29,10 +29,10 @@ type Error struct {
 
 // ErrorObject is one entry of the "errors" array.
 type ErrorObject struct {
-	Code   string         `json:"code"`
-	Status string         `json:"status"`
-	Detail string         `json:"detail"`
-	Meta   map[string]any `json:"meta,omitempty"`
+	Code   string `json:"code"`
+	Status string `json:"status"`
+	Detail string `json:"detail"`
+	Meta   any    `json:"meta,omitempty"`
 }
 
 func (e *Error) Error() string { return fmt.Sprintf("%d %s: %s", e.Status, e.Code, e.Detail) }
@@ -135,4 +135,11 @@ func Wrap(log *slog.Logger, h HandlerFunc) http.HandlerFunc {
 			WriteError(w, r, log, err)
 		}
 	}
+}
+
+// ValidationMeta is the meta block of a validation error, in Pterodactyl's
+// key order.
+type ValidationMeta struct {
+	SourceField string `json:"source_field"`
+	Rule        string `json:"rule"`
 }

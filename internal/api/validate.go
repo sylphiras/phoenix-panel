@@ -236,6 +236,7 @@ func (v *Validator) field(ctx context.Context, fr FieldRules, val any, present b
 		return nil
 	}
 	failedImplicit := false
+	bail := has(rules, "bail")
 	for _, r := range rules {
 		if r.name == "sometimes" || r.name == "nullable" || r.name == "bail" {
 			continue
@@ -268,7 +269,7 @@ func (v *Validator) field(ctx context.Context, fr FieldRules, val any, present b
 				msg = custom
 			}
 			v.fail(fr.Field, r.name, msg)
-			if isImplicit {
+			if isImplicit || bail {
 				failedImplicit = true
 			}
 		}
@@ -285,7 +286,7 @@ func (v *Validator) fail(field, rule, msg string) {
 		Code:   "ValidationException",
 		Status: "422",
 		Detail: msg,
-		Meta:   map[string]any{"source_field": field, "rule": rule},
+		Meta:   ValidationMeta{SourceField: field, Rule: rule},
 	})
 }
 

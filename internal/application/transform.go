@@ -129,26 +129,29 @@ type allocatedResources struct {
 }
 
 type nodeAttrs struct {
-	ID                 uint32             `json:"id"`
-	UUID               string             `json:"uuid"`
-	Public             bool               `json:"public"`
-	Name               string             `json:"name"`
-	Description        *string            `json:"description"`
-	LocationID         uint32             `json:"location_id"`
-	FQDN               string             `json:"fqdn"`
-	Scheme             string             `json:"scheme"`
-	BehindProxy        bool               `json:"behind_proxy"`
-	MaintenanceMode    bool               `json:"maintenance_mode"`
-	Memory             uint32             `json:"memory"`
-	MemoryOverallocate int32              `json:"memory_overallocate"`
-	Disk               uint32             `json:"disk"`
-	DiskOverallocate   int32              `json:"disk_overallocate"`
-	UploadSize         uint32             `json:"upload_size"`
-	DaemonListen       uint16             `json:"daemon_listen"`
-	DaemonSFTP         uint16             `json:"daemon_sftp"`
-	DaemonBase         string             `json:"daemon_base"`
-	CreatedAt          *string            `json:"created_at"`
-	UpdatedAt          *string            `json:"updated_at"`
+	ID                 uint32  `json:"id"`
+	UUID               string  `json:"uuid"`
+	Public             bool    `json:"public"`
+	Name               string  `json:"name"`
+	Description        *string `json:"description"`
+	LocationID         uint32  `json:"location_id"`
+	FQDN               string  `json:"fqdn"`
+	Scheme             string  `json:"scheme"`
+	BehindProxy        bool    `json:"behind_proxy"`
+	MaintenanceMode    bool    `json:"maintenance_mode"`
+	Memory             uint32  `json:"memory"`
+	MemoryOverallocate int32   `json:"memory_overallocate"`
+	Disk               uint32  `json:"disk"`
+	DiskOverallocate   int32   `json:"disk_overallocate"`
+	UploadSize         uint32  `json:"upload_size"`
+	DaemonListen       uint16  `json:"daemon_listen"`
+	DaemonSFTP         uint16  `json:"daemon_sftp"`
+	DaemonBase         string  `json:"daemon_base"`
+	CreatedAt          *string `json:"created_at"`
+	UpdatedAt          *string `json:"updated_at"`
+	// Mounts appears only after an update, where Pterodactyl has loaded the
+	// relation while building the Wings configuration.
+	Mounts             *[]*orderedmap.Map `json:"mounts,omitempty"`
 	AllocatedResources allocatedResources `json:"allocated_resources"`
 }
 
@@ -353,8 +356,8 @@ func phpJSONDecode(s *string) any {
 	if s == nil {
 		return nil
 	}
-	var v any
-	if err := json.Unmarshal([]byte(*s), &v); err != nil {
+	v, err := orderedmap.Decode([]byte(*s))
+	if err != nil {
 		return nil
 	}
 	return v
@@ -490,7 +493,16 @@ func (t *tctx) egg(e *models.Egg, inc api.Includes) (api.Item, error) {
 }
 
 // phpJSONDecodeObject mimics json_decode($s) without assoc: same JSON output.
-func phpJSONDecodeObject(s *string) any { return phpJSONDecode(s) }
+func phpJSONDecodeObject(s *string) any {
+	if s == nil {
+		return nil
+	}
+	v, err := orderedmap.DecodeObjects([]byte(*s))
+	if err != nil {
+		return nil
+	}
+	return v
+}
 
 func isEmptyPHP(v any) bool {
 	switch t := v.(type) {
@@ -498,8 +510,13 @@ func isEmptyPHP(v any) bool {
 		return true
 	case map[string]any:
 		return len(t) == 0
+	case *orderedmap.Map:
+		return t.Len() == 0
 	case []any:
 		return len(t) == 0
+	case json.Number:
+		f, _ := t.Float64()
+		return f == 0
 	case string:
 		return t == "" || t == "0"
 	case bool:
@@ -653,5 +670,32 @@ func (t *tctx) databaseHost(d *models.DatabaseHost, inc api.Includes) (api.Item,
 			it.With("databases", list)
 		}
 	}
+	return it, nil
+}
+
+// withLoadedMounts adds the node's mounts the way Mount::toArray() renders
+// them through the mount_node relation.
+func (t *tctx) withLoadedMounts(it api.Item, nodeID uint32) (api.Item, error) {
+	var mounts []models.Mount
+	if err := t.h.DB.SelectContext(t.ctx, &mounts, "SELECT m.* FROM mounts m JOIN mount_node mn ON mn.mount_id = m.id WHERE mn.node_id = ?", nodeID); err != nil {
+		return it, err
+	}
+	list := make([]*orderedmap.Map, 0, len(mounts))
+	for _, m := range mounts {
+		o := orderedmap.New()
+		o.Set("id", m.ID)
+		o.Set("uuid", m.UUID)
+		o.Set("name", m.Name)
+		o.Set("description", m.Description)
+		o.Set("source", m.Source)
+		o.Set("target", m.Target)
+		o.Set("read_only", m.ReadOnly)
+		o.Set("user_mountable", m.UserMountable)
+		o.Set("laravel_through_key", nodeID)
+		list = append(list, o)
+	}
+	attrs := it.Attributes.(nodeAttrs)
+	attrs.Mounts = &list
+	it.Attributes = attrs
 	return it, nil
 }

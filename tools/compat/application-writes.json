@@ -1,0 +1,541 @@
+[
+ {
+  "scenario": "node and server lifecycle",
+  "normalize": [
+   "id",
+   "uuid",
+   "identifier",
+   "created_at",
+   "updated_at",
+   "resource",
+   "location_id",
+   "location",
+   "node",
+   "allocation",
+   "server",
+   "server_id",
+   "token_id",
+   "token",
+   "database_host_id",
+   "host",
+   "database",
+   "username",
+   "password",
+   "last_used_at",
+   "next",
+   "previous",
+   "P_SERVER_UUID"
+  ],
+  "steps": [
+   {
+    "name": "create location",
+    "method": "POST",
+    "path": "/api/application/locations",
+    "body": {
+     "short": "cmp-loc",
+     "long": "Compat"
+    },
+    "capture": {
+     "loc": "attributes.id"
+    }
+   },
+   {
+    "name": "create node invalid",
+    "method": "POST",
+    "path": "/api/application/nodes",
+    "body": {
+     "name": "",
+     "location_id": 99999,
+     "fqdn": "not a host",
+     "scheme": "ftp",
+     "memory": -1,
+     "memory_overallocate": 0,
+     "disk": 20480,
+     "disk_overallocate": 0,
+     "daemon_base": "/var/lib/pterodactyl/volumes",
+     "daemon_sftp": 2022,
+     "daemon_listen": 99999,
+     "upload_size": 100
+    }
+   },
+   {
+    "name": "create node",
+    "method": "POST",
+    "path": "/api/application/nodes",
+    "body": {
+     "name": "cmp-node",
+     "location_id": "{loc}",
+     "fqdn": "127.0.0.1",
+     "scheme": "http",
+     "memory": 4096,
+     "memory_overallocate": 0,
+     "disk": 20480,
+     "disk_overallocate": 0,
+     "daemon_base": "/var/lib/pterodactyl/volumes",
+     "daemon_sftp": 2022,
+     "daemon_listen": 8099,
+     "upload_size": 100
+    },
+    "capture": {
+     "node": "attributes.id"
+    }
+   },
+   {
+    "name": "view node with includes",
+    "method": "GET",
+    "path": "/api/application/nodes/{node}?include=allocations,location,servers"
+   },
+   {
+    "name": "node configuration",
+    "method": "GET",
+    "path": "/api/application/nodes/{node}/configuration"
+   },
+   {
+    "name": "update node",
+    "method": "PATCH",
+    "path": "/api/application/nodes/{node}",
+    "body": {
+     "name": "cmp-node-2",
+     "location_id": "{loc}",
+     "fqdn": "127.0.0.1",
+     "scheme": "http",
+     "memory": 8192,
+     "memory_overallocate": 0,
+     "disk": 20480,
+     "disk_overallocate": 0,
+     "daemon_base": "/var/lib/pterodactyl/volumes",
+     "daemon_sftp": 2022,
+     "daemon_listen": 8099,
+     "upload_size": 100,
+     "public": false
+    }
+   },
+   {
+    "name": "allocations invalid",
+    "method": "POST",
+    "path": "/api/application/nodes/{node}/allocations",
+    "body": {
+     "ip": "127.0.0.1",
+     "ports": [
+      "abc",
+      "1-99999"
+     ]
+    }
+   },
+   {
+    "name": "allocations too many",
+    "method": "POST",
+    "path": "/api/application/nodes/{node}/allocations",
+    "body": {
+     "ip": "127.0.0.1",
+     "ports": [
+      "2000-4000"
+     ]
+    }
+   },
+   {
+    "name": "allocations bad cidr",
+    "method": "POST",
+    "path": "/api/application/nodes/{node}/allocations",
+    "body": {
+     "ip": "10.0.0.0/8",
+     "ports": [
+      "25565"
+     ]
+    }
+   },
+   {
+    "name": "create allocations",
+    "method": "POST",
+    "path": "/api/application/nodes/{node}/allocations",
+    "body": {
+     "ip": "127.0.0.1",
+     "alias": "local",
+     "ports": [
+      "25565-25567",
+      "25570"
+     ]
+    }
+   },
+   {
+    "name": "list allocations",
+    "method": "GET",
+    "path": "/api/application/nodes/{node}/allocations?include=node,server",
+    "capture": {
+     "alloc": "data.0.attributes.id",
+     "alloc2": "data.1.attributes.id",
+     "alloc4": "data.3.attributes.id"
+    }
+   },
+   {
+    "name": "filter allocations",
+    "method": "GET",
+    "path": "/api/application/nodes/{node}/allocations?filter[port]=25570&filter[server_id]=false"
+   },
+   {
+    "name": "deployable",
+    "method": "GET",
+    "path": "/api/application/nodes/deployable?memory=128&disk=128&location_ids[]={loc}"
+   },
+   {
+    "name": "create server invalid env",
+    "method": "POST",
+    "path": "/api/application/servers",
+    "body": {
+     "name": "cmp-server",
+     "description": "compat test",
+     "user": 1,
+     "egg": 1,
+     "docker_image": "ghcr.io/pterodactyl/yolks:java_17",
+     "startup": "java -jar {{SERVER_JARFILE}}",
+     "environment": {
+      "BUNGEE_VERSION": "!!",
+      "SERVER_JARFILE": "x.txt"
+     },
+     "limits": {
+      "memory": 512,
+      "swap": 0,
+      "disk": 1024,
+      "io": 500,
+      "cpu": 100
+     },
+     "feature_limits": {
+      "databases": 2,
+      "backups": 1,
+      "allocations": 3
+     },
+     "allocation": {
+      "default": "{alloc}",
+      "additional": [
+       "{alloc2}"
+      ]
+     },
+     "start_on_completion": false
+    }
+   },
+   {
+    "name": "create server",
+    "method": "POST",
+    "path": "/api/application/servers",
+    "body": {
+     "name": "cmp-server",
+     "description": "compat test",
+     "user": 1,
+     "egg": 1,
+     "docker_image": "ghcr.io/pterodactyl/yolks:java_17",
+     "startup": "java -jar {{SERVER_JARFILE}}",
+     "environment": {
+      "BUNGEE_VERSION": "latest",
+      "SERVER_JARFILE": "bungee.jar"
+     },
+     "limits": {
+      "memory": 512,
+      "swap": 0,
+      "disk": 1024,
+      "io": 500,
+      "cpu": 100
+     },
+     "feature_limits": {
+      "databases": 2,
+      "backups": 1,
+      "allocations": 3
+     },
+     "allocation": {
+      "default": "{alloc}",
+      "additional": [
+       "{alloc2}"
+      ]
+     },
+     "start_on_completion": false
+    },
+    "capture": {
+     "server": "attributes.id"
+    }
+   },
+   {
+    "name": "view server all includes",
+    "method": "GET",
+    "path": "/api/application/servers/{server}?include=allocations,user,subusers,nest,egg,variables,location,node,databases"
+   },
+   {
+    "name": "list servers filtered",
+    "method": "GET",
+    "path": "/api/application/servers?filter[name]=cmp&sort=-id"
+   },
+   {
+    "name": "update details",
+    "method": "PATCH",
+    "path": "/api/application/servers/{server}/details",
+    "body": {
+     "name": "cmp-renamed",
+     "user": 1,
+     "external_id": "cmp-ext",
+     "description": "x"
+    }
+   },
+   {
+    "name": "view by external id",
+    "method": "GET",
+    "path": "/api/application/servers/external/cmp-ext"
+   },
+   {
+    "name": "update build",
+    "method": "PATCH",
+    "path": "/api/application/servers/{server}/build",
+    "body": {
+     "allocation": "{alloc}",
+     "memory": 1024,
+     "swap": -1,
+     "disk": 2048,
+     "io": 500,
+     "cpu": 200,
+     "threads": "0-1",
+     "feature_limits": {
+      "databases": 3,
+      "backups": 2,
+      "allocations": 4
+     },
+     "add_allocations": [
+      "{alloc4}"
+     ],
+     "remove_allocations": [
+      "{alloc2}"
+     ]
+    }
+   },
+   {
+    "name": "update build invalid",
+    "method": "PATCH",
+    "path": "/api/application/servers/{server}/build",
+    "body": {
+     "allocation": "{alloc}",
+     "memory": -5,
+     "io": 5
+    }
+   },
+   {
+    "name": "update startup",
+    "method": "PATCH",
+    "path": "/api/application/servers/{server}/startup",
+    "body": {
+     "startup": "java -Xmx1G -jar {{SERVER_JARFILE}}",
+     "environment": {
+      "BUNGEE_VERSION": "123",
+      "SERVER_JARFILE": "server.jar"
+     },
+     "egg": 1,
+     "image": "ghcr.io/pterodactyl/yolks:java_21",
+     "skip_scripts": true
+    }
+   },
+   {
+    "name": "update startup invalid",
+    "method": "PATCH",
+    "path": "/api/application/servers/{server}/startup",
+    "body": {
+     "environment": {
+      "SERVER_JARFILE": "bad"
+     },
+     "egg": 1
+    }
+   },
+   {
+    "name": "suspend",
+    "method": "POST",
+    "path": "/api/application/servers/{server}/suspend"
+   },
+   {
+    "name": "view suspended",
+    "method": "GET",
+    "path": "/api/application/servers/{server}"
+   },
+   {
+    "name": "unsuspend",
+    "method": "POST",
+    "path": "/api/application/servers/{server}/unsuspend"
+   },
+   {
+    "name": "reinstall",
+    "method": "POST",
+    "path": "/api/application/servers/{server}/reinstall"
+   },
+   {
+    "name": "database create invalid",
+    "method": "POST",
+    "path": "/api/application/servers/{server}/databases",
+    "body": {
+     "database": "bad name",
+     "remote": "",
+     "host": 999
+    }
+   },
+   {
+    "name": "database create",
+    "method": "POST",
+    "path": "/api/application/servers/{server}/databases",
+    "body": {
+     "database": "cmpdb",
+     "remote": "%",
+     "host": 1
+    },
+    "capture": {
+     "db": "attributes.id"
+    }
+   },
+   {
+    "name": "database list",
+    "method": "GET",
+    "path": "/api/application/servers/{server}/databases?include=password,host"
+   },
+   {
+    "name": "database view",
+    "method": "GET",
+    "path": "/api/application/servers/{server}/databases/{db}?include=password"
+   },
+   {
+    "name": "database reset password",
+    "method": "POST",
+    "path": "/api/application/servers/{server}/databases/{db}/reset-password"
+   },
+   {
+    "name": "database delete",
+    "method": "DELETE",
+    "path": "/api/application/servers/{server}/databases/{db}"
+   },
+   {
+    "name": "delete node with servers",
+    "method": "DELETE",
+    "path": "/api/application/nodes/{node}"
+   },
+   {
+    "name": "delete location with nodes",
+    "method": "DELETE",
+    "path": "/api/application/locations/{loc}"
+   },
+   {
+    "name": "delete server",
+    "method": "DELETE",
+    "path": "/api/application/servers/{server}"
+   },
+   {
+    "name": "delete allocation",
+    "method": "DELETE",
+    "path": "/api/application/nodes/{node}/allocations/{alloc}"
+   },
+   {
+    "name": "delete node",
+    "method": "DELETE",
+    "path": "/api/application/nodes/{node}"
+   },
+   {
+    "name": "delete location",
+    "method": "DELETE",
+    "path": "/api/application/locations/{loc}"
+   }
+  ]
+ },
+ {
+  "scenario": "user lifecycle",
+  "normalize": [
+   "id",
+   "uuid",
+   "created_at",
+   "updated_at",
+   "resource",
+   "next",
+   "previous"
+  ],
+  "steps": [
+   {
+    "name": "create user with password",
+    "method": "POST",
+    "path": "/api/application/users",
+    "body": {
+     "email": "cmp@example.com",
+     "username": "cmpuser",
+     "first_name": "Cmp",
+     "last_name": "User",
+     "external_id": "cmp-user",
+     "password": "Password123!"
+    },
+    "capture": {
+     "user": "attributes.id"
+    }
+   },
+   {
+    "name": "create user duplicate external id",
+    "method": "POST",
+    "path": "/api/application/users",
+    "body": {
+     "email": "x@example.com",
+     "username": "other",
+     "first_name": "Cmp",
+     "last_name": "User",
+     "external_id": "cmp-user",
+     "password": "Password123!"
+    }
+   },
+   {
+    "name": "view by external id",
+    "method": "GET",
+    "path": "/api/application/users/external/cmp-user?include=servers"
+   },
+   {
+    "name": "update user",
+    "method": "PATCH",
+    "path": "/api/application/users/{user}",
+    "body": {
+     "email": "cmp@example.com",
+     "username": "cmpuser",
+     "first_name": "Changed",
+     "last_name": "User",
+     "external_id": "cmp-user",
+     "password": null,
+     "root_admin": true,
+     "language": "en"
+    }
+   },
+   {
+    "name": "update user invalid language",
+    "method": "PATCH",
+    "path": "/api/application/users/{user}",
+    "body": {
+     "email": "cmp@example.com",
+     "username": "cmpuser",
+     "first_name": "Cmp",
+     "last_name": "User",
+     "external_id": "cmp-user",
+     "password": "Password123!",
+     "language": "xx",
+     "root_admin": "maybe"
+    }
+   },
+   {
+    "name": "filter by uuid and username",
+    "method": "GET",
+    "path": "/api/application/users?filter[username]=cmp&sort=uuid"
+   },
+   {
+    "name": "pagination",
+    "method": "GET",
+    "path": "/api/application/users?per_page=1&page=2"
+   },
+   {
+    "name": "pagination invalid per_page",
+    "method": "GET",
+    "path": "/api/application/users?per_page=abc",
+    "deviation": "Pterodactyl answers 500 (TypeError); Phoenix falls back to 15 per page"
+   },
+   {
+    "name": "delete user",
+    "method": "DELETE",
+    "path": "/api/application/users/{user}"
+   },
+   {
+    "name": "view deleted",
+    "method": "GET",
+    "path": "/api/application/users/{user}"
+   }
+  ]
+ }
+]

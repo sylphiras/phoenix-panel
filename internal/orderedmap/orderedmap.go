@@ -12,6 +12,8 @@ import (
 type Map struct {
 	keys   []string
 	values map[string]any
+	// Object makes an empty map encode as "{}" (a PHP stdClass) instead of "[]".
+	Object bool
 }
 
 // New creates an empty Map.
@@ -36,7 +38,13 @@ func (m *Map) Len() int { return len(m.keys) }
 
 // MarshalJSON implements json.Marshaler. An empty map is "[]", like PHP.
 func (m *Map) MarshalJSON() ([]byte, error) {
-	if m == nil || len(m.keys) == 0 {
+	if m == nil {
+		return []byte("[]"), nil
+	}
+	if len(m.keys) == 0 {
+		if m.Object {
+			return []byte("{}"), nil
+		}
 		return []byte("[]"), nil
 	}
 	var buf bytes.Buffer
@@ -86,4 +94,68 @@ func (m *Map) UnmarshalJSON(b []byte) error {
 		m.Set(k, v)
 	}
 	return nil
+}
+
+// Decode parses JSON the way PHP's json_decode($s, true) does: objects keep
+// their key order (as *Map, which re-encodes an empty object as "[]"), and
+// numbers keep their literal form.
+func Decode(b []byte) (any, error) { return decode(b, false) }
+
+// DecodeObjects parses JSON the way json_decode($s) (without assoc) does:
+// like Decode, but empty objects stay "{}".
+func DecodeObjects(b []byte) (any, error) { return decode(b, true) }
+
+func decode(b []byte, objects bool) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	v, err := decodeValue(dec, objects)
+	if err != nil {
+		return nil, err
+	}
+	if dec.More() {
+		return nil, errors.New("orderedmap: trailing data")
+	}
+	return v, nil
+}
+
+func decodeValue(dec *json.Decoder, objects bool) (any, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, err
+	}
+	switch t := tok.(type) {
+	case json.Delim:
+		switch t {
+		case '{':
+			m := New()
+			m.Object = objects
+			for dec.More() {
+				kt, err := dec.Token()
+				if err != nil {
+					return nil, err
+				}
+				v, err := decodeValue(dec, objects)
+				if err != nil {
+					return nil, err
+				}
+				m.Set(kt.(string), v)
+			}
+			_, err := dec.Token()
+			return m, err
+		case '[':
+			list := []any{}
+			for dec.More() {
+				v, err := decodeValue(dec, objects)
+				if err != nil {
+					return nil, err
+				}
+				list = append(list, v)
+			}
+			_, err := dec.Token()
+			return list, err
+		}
+		return nil, errors.New("orderedmap: unexpected delimiter")
+	default:
+		return t, nil
+	}
 }

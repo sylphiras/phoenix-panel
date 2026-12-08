@@ -43,7 +43,8 @@ func TestValidatorMessages(t *testing.T) {
 	}
 	for i, w := range want {
 		g := got[i]
-		if g.Meta["source_field"] != w.field || g.Meta["rule"] != w.rule || g.Detail != w.detail || g.Status != "422" || g.Code != "ValidationException" {
+		m, _ := g.Meta.(ValidationMeta)
+		if m.SourceField != w.field || m.Rule != w.rule || g.Detail != w.detail || g.Status != "422" || g.Code != "ValidationException" {
 			t.Errorf("error %d = %+v, want %+v", i, g, w)
 		}
 	}

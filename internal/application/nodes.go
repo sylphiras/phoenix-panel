@@ -217,8 +217,12 @@ func (h *Handler) updateNode(w http.ResponseWriter, r *http.Request) error {
 		h.Log.Warn("updating wings configuration failed", "node", n.ID, "error", err)
 		return api.Display("ConfigurationNotPersistedException", "The daemon configuration has been updated, however there was an error encountered while attempting to automatically update the configuration file on the Daemon. You will need to manually update the configuration file (config.yml) for the daemon to apply these changes.")
 	}
-	it, err := h.tc(r).node(&updated, includes(r))
+	tc := h.tc(r)
+	it, err := tc.node(&updated, includes(r))
 	if err != nil {
+		return err
+	}
+	if it, err = tc.withLoadedMounts(it, updated.ID); err != nil {
 		return err
 	}
 	api.WriteJSON(w, http.StatusOK, it)

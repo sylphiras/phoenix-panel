@@ -23,9 +23,9 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
 	"github.com/sylphiras/phoenix-panel/internal/users"
-	"github.com/sylphiras/phoenix-panel/internal/wings"
 	"github.com/sylphiras/phoenix-panel/internal/version"
 	"github.com/sylphiras/phoenix-panel/internal/webui"
+	"github.com/sylphiras/phoenix-panel/internal/wings"
 )
 
 // Server holds the dependencies shared by HTTP handlers.

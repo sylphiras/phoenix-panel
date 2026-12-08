@@ -156,14 +156,29 @@ func (h *Handler) storeServer(w http.ResponseWriter, r *http.Request) error {
 		{Field: "feature_limits.databases", Rules: "present|nullable|integer|min:0"},
 		{Field: "feature_limits.allocations", Rules: "sometimes|nullable|integer|min:0"},
 		{Field: "feature_limits.backups", Rules: "present|nullable|integer|min:0"},
-		{Field: "deploy", Rules: "sometimes|required|array"},
-		{Field: "deploy.locations", Rules: "array"},
-		{Field: "deploy.locations.*", Rules: "integer|min:1"},
-		{Field: "deploy.dedicated_ip", Rules: "required_with:deploy,boolean"},
-		{Field: "deploy.port_range", Rules: "array"},
-		{Field: "deploy.port_range.*", Rules: "string"},
-		{Field: "start_on_completion", Rules: "sometimes|boolean"},
 	}
+	// withValidator(): allocation rules apply without "deploy", and
+	// deploy.locations/port_range must be present with it.
+	deploying := phpTruthy(in["deploy"])
+	allocRules, locRules, portRules := "", "array", "array"
+	var allocExtra []api.Rule
+	if deploying {
+		locRules, portRules = "array|present", "array|present"
+	} else {
+		allocRules = "required|integer|bail"
+		allocExtra = []api.Rule{unassignedAllocation{h}}
+	}
+	rules = append(rules,
+		api.FieldRules{Field: "allocation.default", Rules: allocRules, Extra: allocExtra},
+		api.FieldRules{Field: "allocation.additional.*", Rules: map[bool]string{true: "", false: "integer"}[deploying], Extra: allocExtra},
+		api.FieldRules{Field: "deploy", Rules: "sometimes|required|array"},
+		api.FieldRules{Field: "deploy.locations", Rules: locRules},
+		api.FieldRules{Field: "deploy.locations.*", Rules: "integer|min:1"},
+		api.FieldRules{Field: "deploy.dedicated_ip", Rules: "required_with:deploy,boolean"},
+		api.FieldRules{Field: "deploy.port_range", Rules: portRules},
+		api.FieldRules{Field: "deploy.port_range.*", Rules: "string"},
+		api.FieldRules{Field: "start_on_completion", Rules: "sometimes|boolean"},
+	)
 	if err := h.validator().Validate(r.Context(), in, rules); err != nil {
 		return err
 	}

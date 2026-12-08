@@ -223,22 +223,27 @@ func (lq *ListQuery) LimitSQL() string {
 // on this page; base is the request URL without query string.
 func Pagination(r *http.Request, total, count, page, perPage int) map[string]any {
 	last := int(math.Max(1, math.Ceil(float64(total)/float64(perPage))))
-	links := map[string]string{}
+	type links struct {
+		Previous string `json:"previous,omitempty"`
+		Next     string `json:"next,omitempty"`
+	}
+	var l links
 	base := RequestURL(r)
 	if page > 1 {
-		links["previous"] = base + "?page=" + strconv.Itoa(page-1)
+		l.Previous = base + "?page=" + strconv.Itoa(page-1)
 	}
 	if page < last {
-		links["next"] = base + "?page=" + strconv.Itoa(page+1)
+		l.Next = base + "?page=" + strconv.Itoa(page+1)
 	}
-	return map[string]any{"pagination": map[string]any{
-		"total":        total,
-		"count":        count,
-		"per_page":     perPage,
-		"current_page": page,
-		"total_pages":  last,
-		"links":        links,
-	}}
+	type pagination struct {
+		Total       int   `json:"total"`
+		Count       int   `json:"count"`
+		PerPage     int   `json:"per_page"`
+		CurrentPage int   `json:"current_page"`
+		TotalPages  int   `json:"total_pages"`
+		Links       links `json:"links"`
+	}
+	return map[string]any{"pagination": pagination{total, count, perPage, page, last, l}}
 }
 
 // RequestURL is the absolute URL of the request without its query string.

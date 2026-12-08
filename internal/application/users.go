@@ -80,12 +80,12 @@ func userRules(ignoreID *uint32) api.Rules {
 		return "unique:users," + col
 	}
 	return api.Rules{
-		{Field: "external_id", Rules: "sometimes|nullable|string|max:191|" + unique("external_id")},
 		{Field: "email", Rules: "required|email|between:1,191|" + unique("email")},
+		{Field: "external_id", Rules: "sometimes|nullable|string|max:191|" + unique("external_id")},
 		{Field: "username", Rules: "required|between:1,191|" + unique("username"), Extra: []api.Rule{users.UsernameRule{}}},
 		{Field: "password", Rules: "sometimes|nullable|string"},
-		{Field: "language", Rules: "string|in:" + users.LanguagesCSV()},
 		{Field: "root_admin", Rules: "boolean"},
+		{Field: "language", Rules: "string|in:" + users.LanguagesCSV()},
 		{Field: "first_name", Rules: "required|string|between:1,191"},
 		{Field: "last_name", Rules: "required|string|between:1,191"},
 	}

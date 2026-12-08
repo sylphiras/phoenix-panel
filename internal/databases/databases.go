@@ -204,7 +204,13 @@ func (m *Manager) Create(ctx context.Context, s *models.Server, hostID uint32, n
 	}
 	id, _ := res.LastInsertId()
 	var out models.Database
-	return &out, m.DB.GetContext(ctx, &out, "SELECT * FROM `databases` WHERE id = ?", id)
+	if err := m.DB.GetContext(ctx, &out, "SELECT * FROM `databases` WHERE id = ?", id); err != nil {
+		return nil, err
+	}
+	// Pterodactyl returns the freshly created model, which has no
+	// max_connections attribute until it is reloaded.
+	out.MaxConnections = nil
+	return &out, nil
 }
 
 // Delete mirrors DatabaseManagementService::delete.
