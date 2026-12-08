@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { Logo } from './Logo'
+import { Slot } from '../extensions/Slot'
 
 export const inputClass =
   'w-full rounded-xl border border-white/10 bg-ink-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-ember-500 focus:ring-4 focus:ring-ember-500/15'
@@ -12,11 +13,15 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
       <div className="phoenix-gradient pointer-events-none absolute -top-40 left-1/2 size-[36rem] -translate-x-1/2 rounded-full opacity-20 blur-3xl" />
-      <div className="glass relative w-full max-w-sm rounded-3xl p-8 shadow-2xl shadow-black/40">
-        <Logo size={36} />
-        <h1 className="mt-6 text-xl font-semibold text-white">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
-        {children}
+      <div className="relative flex w-full max-w-sm flex-col gap-4">
+        <Slot name="auth.before" />
+        <div className="glass relative w-full rounded-3xl p-8 shadow-2xl shadow-black/40">
+          <Logo size={36} />
+          <h1 className="mt-6 text-xl font-semibold text-white">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
+          {children}
+        </div>
+        <Slot name="auth.after" />
       </div>
       <div className="absolute bottom-6">
         <LanguageSwitcher />

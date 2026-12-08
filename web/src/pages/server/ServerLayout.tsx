@@ -1,9 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet, useParams } from 'react-router'
+import { Link, Outlet, useLocation, useParams } from 'react-router'
 import { Badge, ErrorText, Loading, Tabs } from '../../components/ui'
 import { useQuery, type Item } from '../../lib/api'
 import type { Server } from '../../lib/types'
 import { ServerContext } from './context'
+import { Slot } from '../../extensions/Slot'
+import { extensionPath, useExtensionRoutes } from '../../extensions/registry'
+import { serverPages } from '../../extensions/slots'
 
 interface ServerResponse extends Item<Server> {
   meta: { is_server_owner: boolean; user_permissions: string[] }
@@ -12,6 +15,8 @@ interface ServerResponse extends Item<Server> {
 export function ServerLayout() {
   const { t } = useTranslation('server')
   const { id = '' } = useParams()
+  const location = useLocation()
+  const extRoutes = useExtensionRoutes('server')
   const base = `/api/client/servers/${id}`
   const q = useQuery<ServerResponse>(base)
   if (q.error && !q.data) {
@@ -39,7 +44,19 @@ export function ServerLayout() {
     { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
     { to: 'settings', label: t('tabs.settings'), show: true },
     { to: 'activity', label: t('tabs.activity'), show: can('activity.read') },
+    ...extRoutes
+      .filter(({ route }) => route.name)
+      .map(({ ext, route }) => ({
+        to: extensionPath('', ext.identifier, route.path).slice(1),
+        label: route.name!,
+        end: false,
+        show: (!route.permission || can(route.permission)) && (!route.adminOnly || permissions.includes('*')),
+      })),
   ]
+  const slotProps = { server, permissions, can }
+  // "server.<page>.before/after" for the built-in page being shown.
+  const sub = location.pathname.split('/')[3] ?? ''
+  const page = sub === '' ? 'console' : (serverPages as readonly string[]).includes(sub) ? sub : null
   return (
     <ServerContext.Provider value={{ server, permissions, isOwner: q.data.meta.is_server_owner, reload: q.reload, base }}>
       <div className="mx-auto max-w-6xl">
@@ -53,9 +70,13 @@ export function ServerLayout() {
           {server.is_installing && <Badge tone="amber">{t('status.installing')}</Badge>}
           {server.is_transferring && <Badge tone="amber">{t('status.transferring')}</Badge>}
           {server.is_node_under_maintenance && <Badge tone="amber">{t('status.maintenance')}</Badge>}
+          <Slot name="server.header" {...slotProps} />
         </div>
+        <Slot name="server.tabs.before" {...slotProps} />
         <Tabs items={tabs.filter((x) => x.show).map((x) => ({ ...x, to: x.to ? `/server/${id}/${x.to}` : `/server/${id}` }))} />
+        {page && <Slot name={`server.${page}.before` as 'server.console.before'} {...slotProps} />}
         <Outlet />
+        {page && <Slot name={`server.${page}.after` as 'server.console.after'} {...slotProps} />}
       </div>
     </ServerContext.Provider>
   )

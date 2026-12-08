@@ -5,6 +5,7 @@ import { Badge, Button, Card, Copyable, Meter } from '../../components/ui'
 import { api } from '../../lib/api'
 import { bytes, uptime } from '../../lib/format'
 import { useServer } from './context'
+import { Slot } from '../../extensions/Slot'
 
 interface Stats {
   memory_bytes: number
@@ -109,7 +110,8 @@ function useConsole(base: string, enabled: boolean) {
 
 export function Console() {
   const { t } = useTranslation('server')
-  const { server, base, can } = useServer()
+  const { server, base, can, permissions } = useServer()
+  const slotProps = { server, permissions, can }
   const blocked = server.is_suspended || server.is_transferring || server.is_node_under_maintenance
   const c = useConsole(base, !blocked && can('websocket.connect'))
   const [command, setCommand] = useState('')
@@ -143,24 +145,27 @@ export function Console() {
             <Badge tone={stateTone(state)}>{t(`state.${state as 'running'}`, { defaultValue: state })}</Badge>
             {!c.connected && !blocked && <span className="text-xs text-zinc-500">{t('console.connecting')}</span>}
           </div>
-          {can('control.start') || can('control.stop') || can('control.restart') ? (
-            <div className="flex gap-2">
-              <Button size="sm" variant="primary" disabled={!c.connected || state !== 'offline' || !can('control.start')} onClick={() => power('start')}>
-                {t('power.start')}
-              </Button>
-              <Button size="sm" disabled={!c.connected || state === 'offline' || !can('control.restart')} onClick={() => power('restart')}>
-                {t('power.restart')}
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                disabled={!c.connected || state === 'offline' || !can('control.stop')}
-                onClick={() => power(state === 'stopping' ? 'kill' : 'stop')}
-              >
-                {state === 'stopping' ? t('power.kill') : t('power.stop')}
-              </Button>
-            </div>
-          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {can('control.start') || can('control.stop') || can('control.restart') ? (
+              <>
+                <Button size="sm" variant="primary" disabled={!c.connected || state !== 'offline' || !can('control.start')} onClick={() => power('start')}>
+                  {t('power.start')}
+                </Button>
+                <Button size="sm" disabled={!c.connected || state === 'offline' || !can('control.restart')} onClick={() => power('restart')}>
+                  {t('power.restart')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={!c.connected || state === 'offline' || !can('control.stop')}
+                  onClick={() => power(state === 'stopping' ? 'kill' : 'stop')}
+                >
+                  {state === 'stopping' ? t('power.kill') : t('power.stop')}
+                </Button>
+              </>
+            ) : null}
+            <Slot name="server.console.powerButtons" {...slotProps} />
+          </div>
         </div>
         {c.error && <p className="text-xs text-rose-400">{c.error}</p>}
         <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-ink-950">

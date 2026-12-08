@@ -26,6 +26,7 @@ export function AdminLayout() {
           { to: '/admin/databases', label: t('tabs.databases') },
           { to: '/admin/mounts', label: t('tabs.mounts') },
           { to: '/admin/api', label: t('tabs.api') },
+          { to: '/admin/extensions', label: t('tabs.extensions') },
           { to: '/admin/settings', label: t('tabs.settings') },
         ]}
       />

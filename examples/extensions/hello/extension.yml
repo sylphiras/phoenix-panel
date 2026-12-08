@@ -1,0 +1,32 @@
+# A Phoenix extension manifest. See docs/extensions.md.
+info:
+  name: Hello Phoenix
+  identifier: hello
+  description: Shows a banner on the server list, a status pill on the console and an example page in each area.
+  version: 1.0.0
+  target: 0.1.0
+  author: Phoenix
+  website: https://github.com/sylphiras/phoenix-panel
+  icon: icon.svg
+
+web:
+  script: index.js
+  css: style.css
+
+settings:
+  - key: banner
+    label: Banner text
+    description: Shown above the server list. Leave empty to hide the banner.
+    type: string
+    default: Welcome to the panel!
+    public: true
+  - key: tone
+    label: Banner style
+    type: select
+    options: [ember, calm]
+    default: ember
+    public: true
+  - key: notes
+    label: Admin notes
+    description: Not sent to visitors. Only admins see it, here.
+    type: text

@@ -5,6 +5,7 @@ import { Empty, ErrorText, Input, Loading, PageHeader, Pager, Toggle } from '../
 import { qs, useQuery, type List } from '../lib/api'
 import type { Server } from '../lib/types'
 import { useUser } from '../lib/user'
+import { Slot } from '../extensions/Slot'
 
 export function Dashboard() {
   const { t } = useTranslation('dashboard')
@@ -36,6 +37,7 @@ export function Dashboard() {
           </>
         }
       />
+      <Slot name="dashboard.before" />
       <ErrorText>{q.error?.message}</ErrorText>
       {q.loading && !q.data ? (
         <Loading />
@@ -54,6 +56,7 @@ export function Dashboard() {
           <Pager page={page} pages={pagination?.total_pages ?? 1} onPage={setPage} />
         </>
       )}
+      <Slot name="dashboard.after" />
     </div>
   )
 }

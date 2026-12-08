@@ -221,6 +221,14 @@ PHOENIX_TEST_DSN='user:pass@tcp(127.0.0.1:3306)/phoenix_test?multiStatements=tru
 
 CI runs them against MariaDB 10.11, MariaDB 11.4 and MySQL 8.0.
 
+## Extensions
+
+Phoenix can be extended like Blueprint extends Pterodactyl: an extension
+adds pages, admin settings and components in named places of the UI,
+built with Phoenix's own UI kit. Install them from *Admin → Extensions*.
+See [docs/extensions.md](docs/extensions.md) and the example in
+[examples/extensions/hello](examples/extensions/hello).
+
 ## Adding a language
 
 1. Copy `web/src/locales/en/` to `web/src/locales/<code>/`, for example
@@ -240,6 +248,7 @@ internal/admin/         admin-only endpoints (settings, database hosts, mounts, 
 internal/maintenance/   backup and activity pruning
 internal/config/        .env loading (Pterodactyl-compatible keys)
 internal/crypto/laravel Laravel APP_KEY encrypter
+internal/extensions/    extension loader, manifest and endpoints
 internal/database/      connection and migrator, migrations/*.sql
 internal/models/        structs for every Pterodactyl table
 internal/server/        HTTP routes
