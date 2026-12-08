@@ -1,0 +1,381 @@
+[
+ {
+  "scenario": "manage schedules and tasks",
+  "normalize": [
+   "id",
+   "created_at",
+   "updated_at",
+   "next_run_at",
+   "last_run_at"
+  ],
+  "before_sql": [
+   "DELETE FROM tasks WHERE schedule_id IN (SELECT id FROM schedules WHERE server_id = 14)",
+   "DELETE FROM schedules WHERE server_id = 14",
+   "UPDATE servers SET backup_limit = 2 WHERE id = 14"
+  ],
+  "steps": [
+   {
+    "name": "list empty",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules"
+   },
+   {
+    "name": "list as subuser denied",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules",
+    "as": "sub"
+   },
+   {
+    "name": "store invalid",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules",
+    "body": {
+     "name": "",
+     "minute": 5,
+     "is_active": "maybe"
+    }
+   },
+   {
+    "name": "store",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules",
+    "body": {
+     "minute": "*/5",
+     "hour": "*",
+     "day_of_month": "*",
+     "month": "*",
+     "day_of_week": "*",
+     "name": "Nightly",
+     "is_active": true,
+     "only_when_online": false
+    },
+    "capture": {
+     "id": "attributes.id"
+    }
+   },
+   {
+    "name": "store throttled",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules",
+    "body": {
+     "minute": "*/5",
+     "hour": "*",
+     "day_of_month": "*",
+     "month": "*",
+     "day_of_week": "*",
+     "name": "Other"
+    }
+   },
+   {
+    "name": "view",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}"
+   },
+   {
+    "name": "view missing",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules/999999"
+   },
+   {
+    "name": "update bad cron",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}",
+    "body": {
+     "minute": "61",
+     "hour": "*",
+     "day_of_month": "*",
+     "month": "*",
+     "day_of_week": "*",
+     "name": "Nightly"
+    }
+   },
+   {
+    "name": "update without month",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}",
+    "body": {
+     "minute": "*/5",
+     "hour": "*",
+     "day_of_month": "*",
+     "day_of_week": "*",
+     "name": "Nightly"
+    }
+   },
+   {
+    "name": "update with numeric month",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}",
+    "body": {
+     "minute": "*/5",
+     "hour": "*",
+     "day_of_month": "*",
+     "month": 6,
+     "day_of_week": "*",
+     "name": "Renamed",
+     "is_active": false,
+     "only_when_online": "1"
+    },
+    "normalize": [
+     "detail"
+    ]
+   },
+   {
+    "name": "update",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}",
+    "body": {
+     "minute": "0",
+     "hour": "3",
+     "day_of_month": "*",
+     "month": "*",
+     "day_of_week": "MON-FRI",
+     "name": "Renamed",
+     "is_active": true
+    }
+   },
+   {
+    "name": "task invalid",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {}
+   },
+   {
+    "name": "task bad power payload",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {
+     "action": "power",
+     "payload": "explode",
+     "time_offset": 0
+    }
+   },
+   {
+    "name": "task bad offset",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {
+     "action": "command",
+     "payload": "say hi",
+     "time_offset": 901
+    }
+   },
+   {
+    "name": "task command",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {
+     "action": "command",
+     "payload": "say hi",
+     "time_offset": "0"
+    },
+    "capture": {
+     "tid": "attributes.id"
+    }
+   },
+   {
+    "name": "task power first",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {
+     "action": "power",
+     "payload": "start",
+     "time_offset": 0,
+     "sequence_id": 1,
+     "continue_on_failure": true
+    }
+   },
+   {
+    "name": "task backup without payload",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {
+     "action": "backup",
+     "time_offset": 0,
+     "sequence_id": "0"
+    }
+   },
+   {
+    "name": "task backup with zero limit",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {
+     "action": "backup",
+     "payload": "*.log",
+     "time_offset": 0
+    },
+    "sql": [
+     "UPDATE servers SET backup_limit = 0 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "update task",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks/{tid}",
+    "body": {
+     "action": "power",
+     "payload": "restart",
+     "time_offset": 5,
+     "sequence_id": 9
+    },
+    "sql": [
+     "UPDATE servers SET backup_limit = 2 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "update task to first",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks/{tid}",
+    "body": {
+     "action": "command",
+     "payload": "say again",
+     "time_offset": 5,
+     "sequence_id": 1
+    }
+   },
+   {
+    "name": "update missing task",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks/999999",
+    "body": {
+     "action": "command",
+     "payload": "x",
+     "time_offset": 0
+    }
+   },
+   {
+    "name": "view with tasks",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}"
+   },
+   {
+    "name": "list with tasks",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules"
+   },
+   {
+    "name": "execute",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/execute"
+   },
+   {
+    "name": "subuser cannot delete task",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks/{tid}",
+    "as": "sub"
+   },
+   {
+    "name": "subuser power task without permission",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {
+     "action": "power",
+     "payload": "start",
+     "time_offset": 0
+    },
+    "as": "sub",
+    "sql": [
+     "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\",\"schedule.update\",\"schedule.read\"]' WHERE id = 1"
+    ]
+   },
+   {
+    "name": "subuser command task allowed",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks",
+    "body": {
+     "action": "command",
+     "payload": "list",
+     "time_offset": 0
+    },
+    "as": "sub"
+   },
+   {
+    "name": "delete task",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks/{tid}",
+    "sql": [
+     "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1"
+    ]
+   },
+   {
+    "name": "delete task again",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}/tasks/{tid}"
+   },
+   {
+    "name": "view after task delete",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}",
+    "normalize": [
+     "is_processing",
+     "is_queued",
+     "last_run_at"
+    ]
+   },
+   {
+    "name": "activity",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity?per_page=12",
+    "normalize": [
+     "timestamp",
+     "ip",
+     "pagination"
+    ]
+   },
+   {
+    "name": "delete",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}"
+   },
+   {
+    "name": "view deleted",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules/{id}"
+   }
+  ]
+ },
+ {
+  "scenario": "schedule limits",
+  "normalize": [
+   "id",
+   "created_at",
+   "updated_at",
+   "next_run_at",
+   "last_run_at"
+  ],
+  "before_sql": [
+   "DELETE FROM tasks WHERE schedule_id IN (SELECT id FROM schedules WHERE server_id = 14)",
+   "DELETE FROM schedules WHERE server_id = 14",
+   "INSERT INTO schedules (id, server_id, name, cron_day_of_week, cron_month, cron_day_of_month, cron_hour, cron_minute, is_active, is_processing, only_when_online, created_at, updated_at) VALUES (9001, 14, 'Empty', '*', '*', '*', '*', '*', 1, 0, 0, NOW(), NOW())"
+  ],
+  "steps": [
+   {
+    "name": "execute without tasks",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/9001/execute"
+   },
+   {
+    "name": "task over limit",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/schedules/9001/tasks",
+    "body": {
+     "action": "command",
+     "payload": "x",
+     "time_offset": 0
+    },
+    "sql": [
+     "INSERT INTO tasks (schedule_id, sequence_id, action, payload, time_offset, is_queued, continue_on_failure, created_at, updated_at) SELECT 9001, seq, 'command', 'x', 0, 0, 0, NOW(), NOW() FROM (SELECT 1 seq UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10) s"
+    ]
+   },
+   {
+    "name": "cleanup",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/schedules",
+    "compare": false,
+    "sql": [
+     "DELETE FROM tasks WHERE schedule_id = 9001",
+     "DELETE FROM schedules WHERE id = 9001"
+    ]
+   }
+  ]
+ }
+]

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/mail"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -167,7 +168,7 @@ type parsedRule struct {
 	custom Rule
 }
 
-var implicit = map[string]bool{"required": true, "filled": true, "present": true, "accepted": true, "required_with": true, "required_without": true, "required_if": true}
+var implicit = map[string]bool{"required": true, "filled": true, "present": true, "accepted": true, "required_with": true, "required_without": true, "required_if": true, "required_unless": true}
 
 func parseRules(s string) []parsedRule {
 	var out []parsedRule
@@ -467,6 +468,24 @@ func (v *Validator) check(ctx context.Context, field string, r parsedRule, rules
 					return strings.ReplaceAll("The :attribute field is required when :values is not present.", ":values", strings.Join(r.params, " / ")), nil
 				}
 				break
+			}
+		}
+	case "required_unless":
+		if len(r.params) > 0 {
+			other, ok := v.data.Get(r.params[0])
+			var otherS string
+			strict := !ok || other == nil
+			if b, isBool := other.(bool); isBool {
+				strict = true
+				otherS = strconv.FormatBool(b)
+			} else if !strict {
+				otherS, _ = scalarString(other)
+			}
+			if strict || !slices.Contains(r.params[1:], otherS) {
+				if isEmpty(val) {
+					msg := strings.ReplaceAll("The :attribute field is required unless :other is in :values.", ":values", strings.Join(r.params[1:], ", "))
+					return strings.ReplaceAll(msg, ":other", v.attr(r.params[0])), nil
+				}
 			}
 		}
 	case "filled":

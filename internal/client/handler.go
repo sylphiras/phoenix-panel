@@ -21,6 +21,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/hashids"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
+	"github.com/sylphiras/phoenix-panel/internal/schedules"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
 	"github.com/sylphiras/phoenix-panel/internal/wings"
@@ -44,6 +45,8 @@ type Handler struct {
 
 	// Notify sends the subuser emails.
 	Notify *notify.Notifier
+	// Schedules runs schedules.
+	Schedules *schedules.Runner
 	// Databases manages server databases.
 	Databases *databases.Manager
 
@@ -122,6 +125,18 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Post("/settings/rename", h.w(h.renameServer))
 	r.Post("/settings/reinstall", h.w(h.reinstallServer))
 	r.Put("/settings/docker-image", h.w(h.setDockerImage))
+
+	r.Route("/schedules", func(r chi.Router) {
+		r.Get("/", h.w(h.listSchedules))
+		r.With(resourceLimit("schedule", 2, time.Minute)).Post("/", h.w(h.storeSchedule))
+		r.Get("/{schedule}", h.w(h.viewSchedule))
+		r.Post("/{schedule}", h.w(h.updateSchedule))
+		r.Post("/{schedule}/execute", h.w(h.executeSchedule))
+		r.Delete("/{schedule}", h.w(h.deleteSchedule))
+		r.Post("/{schedule}/tasks", h.w(h.storeTask))
+		r.Post("/{schedule}/tasks/{task}", h.w(h.updateTask))
+		r.Delete("/{schedule}/tasks/{task}", h.w(h.deleteTask))
+	})
 
 	r.Route("/users", func(r chi.Router) {
 		r.Get("/", h.w(h.listSubusers))

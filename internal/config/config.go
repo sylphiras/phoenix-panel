@@ -46,6 +46,8 @@ type Config struct {
 	ClientAllocationsEnabled    bool
 	ClientAllocationsRangeStart string
 	ClientAllocationsRangeEnd   string
+	// PerScheduleTaskLimit is PTERODACTYL_PER_SCHEDULE_TASK_LIMIT.
+	PerScheduleTaskLimit int
 	// Hashids settings (HASHIDS_SALT, HASHIDS_LENGTH, HASHIDS_ALPHABET).
 	HashidsSalt          string
 	HashidsLength        int
@@ -136,6 +138,7 @@ func Load(envFile string) (*Config, error) {
 	cfg.ClientAllocationsEnabled = envBool("PTERODACTYL_CLIENT_ALLOCATIONS_ENABLED", false)
 	cfg.ClientAllocationsRangeStart = os.Getenv("PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_START")
 	cfg.ClientAllocationsRangeEnd = os.Getenv("PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_END")
+	cfg.PerScheduleTaskLimit = envInt("PTERODACTYL_PER_SCHEDULE_TASK_LIMIT", 10)
 	cfg.HashidsSalt = os.Getenv("HASHIDS_SALT")
 	cfg.HashidsLength = envInt("HASHIDS_LENGTH", 8)
 	cfg.HashidsAlphabet = os.Getenv("HASHIDS_ALPHABET")
