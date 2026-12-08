@@ -53,6 +53,16 @@ Phoenix's address.
 Until the first release is published, add `--from-source` (needs Go and
 Node.js 22).
 
+**Public demo.** The installer's **Public demo** option (`--demo`, or
+`-Demo` on Windows) installs Phoenix with a shared, read-only `demo` account
+whose sign-in details are shown on the login page. The demo account can look
+around but cannot change anything: every change is refused, the console only
+shows output, SFTP is refused and it is never an administrator. Add it to a
+server in the admin area to show that server. This option only works on the
+official Phoenix demo server: the installer checks this server's public
+address against a salted, slow hash stored in the source, so the address
+itself is not published. `phoenix demo:disable` turns demo mode off.
+
 ### Windows
 
 The panel also runs natively on Windows 10/11 and Windows Server 2019 or

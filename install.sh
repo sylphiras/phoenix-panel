@@ -11,9 +11,10 @@
 # in Pterodactyl's database is changed or deleted, so you can switch back.
 #
 # When run in a terminal it asks what to do: install (or update), uninstall,
-# repair, or install Wings on this server and connect it to the panel.
-# --install, --uninstall, --repair, --install-wings and --remove-wings skip
-# that question; without a terminal it installs.
+# repair, install Wings on this server and connect it to the panel, or
+# install the public demo (only on the official demo server).
+# --install, --uninstall, --repair, --install-wings, --remove-wings and
+# --demo skip that question; without a terminal it installs.
 #
 # Every question has a flag, so the script also works unattended; run it with
 # --help to see them.
@@ -66,6 +67,12 @@ WINGS_ALLOCATIONS=""
 WINGS_BIN="/usr/local/bin/wings"
 WINGS_CONF="/etc/pterodactyl/config.yml"
 WINGS_MARKER="/var/lib/phoenix/.wings-installed"
+
+# Public demo (see setup_demo). Only the official demo server may run it:
+# `phoenix demo:check` compares a hash of this server's public address.
+DEMO=""           # yes: install Phoenix as the public, read-only demo
+DEMO_USER="demo"
+DEMO_PASSWORD="Demo1234"
 
 # ---- Output helpers ----
 
@@ -175,6 +182,11 @@ Usage: install.sh [options]
                            installed panel (or repair it if it is connected)
   --remove-wings           remove Wings from this server (keeps Docker and
                            the server files)
+  --demo                   install (or update) Phoenix as the public demo
+                           with a read-only demo account shown on the login
+                           page; only works on the official demo server
+  --demo-username NAME     the demo account (default $DEMO_USER)
+  --demo-password PASS     its password, shown publicly (default $DEMO_PASSWORD)
   -h, --help               show this help
 EOF
 }
@@ -213,6 +225,9 @@ while [ $# -gt 0 ]; do
     --repair) ACTION=repair ;;
     --install-wings) ACTION=wings ;;
     --remove-wings) ACTION=remove-wings ;;
+    --demo) ACTION=install; DEMO=yes ;;
+    --demo-username) DEMO_USER=$2; shift ;;
+    --demo-password) DEMO_PASSWORD=$2; shift ;;
     --wings) WINGS=yes ;;
     --no-wings) WINGS=no ;;
     --wings-version) WINGS_VERSION=$2; shift ;;
@@ -647,10 +662,13 @@ if [ -z "$ACTION" ]; then
     printf '  3) Repair      %sreinstall the binary and service, fix permissions, restart%s\n' "$C_DIM" "$C_RESET" >"$TTY"
     if wings_present; then
       printf '  4) Wings       %scheck Wings on this server is connected to the panel, and repair it%s\n' "$C_DIM" "$C_RESET" >"$TTY"
-      printf '  5) Remove Wings %sstop and remove Wings; keeps Docker and server files%s\n\n' "$C_DIM" "$C_RESET" >"$TTY"
+      printf '  5) Remove Wings %sstop and remove Wings; keeps Docker and server files%s\n' "$C_DIM" "$C_RESET" >"$TTY"
+      demo_choice=6
     else
-      printf '  4) Wings       %sinstall Docker and Wings here and connect them to the panel as a node%s\n\n' "$C_DIM" "$C_RESET" >"$TTY"
+      printf '  4) Wings       %sinstall Docker and Wings here and connect them to the panel as a node%s\n' "$C_DIM" "$C_RESET" >"$TTY"
+      demo_choice=5
     fi
+    printf '  %s) Public demo %sinstall a read-only demo for the public; official demo server only%s\n\n' "$demo_choice" "$C_DIM" "$C_RESET" >"$TTY"
     choice=""
     while :; do
       ask choice "Choose an option" 1
@@ -659,6 +677,7 @@ if [ -z "$ACTION" ]; then
         2 | uninstall) ACTION=uninstall ;;
         3 | repair) ACTION=repair ;;
         4 | wings) ACTION=wings ;;
+        "$demo_choice" | demo) ACTION=install; DEMO=yes ;;
         5 | remove-wings) if wings_present; then ACTION=remove-wings; else warn "Wings is not installed here"; choice=""; continue; fi ;;
         *) warn "enter a number from the list"; choice=""; continue ;;
       esac
@@ -763,6 +782,7 @@ fi
 # ---- Get the binary ----
 
 install_binary() {
+  [ -n "${BINARY_DONE:-}" ] && return 0
   local tmp
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' RETURN
@@ -793,6 +813,7 @@ install_binary() {
     install -m 0755 "$tmp/phoenix" "$PREFIX/phoenix"
   fi
   ok "Installed $("$PREFIX/phoenix" version)"
+  BINARY_DONE=1
 }
 
 write_service() {
@@ -854,9 +875,37 @@ disable_pterodactyl() {
   ok "Switched off Pterodactyl (its files and database are untouched; choose Uninstall in this installer to switch it back on)"
 }
 
+# ---- Public demo ----
+
+# setup_demo creates the read-only demo account, switches demo mode on and
+# restarts Phoenix. demo:enable checks again that this is the demo server.
+setup_demo() {
+  info "Setting up the public demo"
+  phx demo:enable --username "$DEMO_USER" --password "$DEMO_PASSWORD" || die "could not set up the public demo"
+  chown root:"$RUN_USER" "$ENV_FILE"
+  chmod 0640 "$ENV_FILE"
+  systemctl restart "$SERVICE"
+  ok "Public demo is on: the login page shows the account $DEMO_USER"
+}
+
+# Check before changing anything that this server may run the demo. The
+# check needs the Phoenix binary, so install it first and take it away again
+# if it was not here before.
+HAD_BINARY=""
+[ -x "$PREFIX/phoenix" ] && HAD_BINARY=yes
+if [ "$DEMO" = yes ]; then
+  install_binary
+  "$PREFIX/phoenix" help 2>&1 | grep -q 'demo:check' || die "this Phoenix release has no public demo mode; run the installer with a newer --version"
+  info "Checking this is the official demo server"
+  if ! "$PREFIX/phoenix" demo:check; then
+    [ -z "$HAD_BINARY" ] && rm -f "$PREFIX/phoenix"
+    die "the public demo can only be installed on the official Phoenix demo server. Choose Install for a normal panel."
+  fi
+fi
+
 # A configuration left by an uninstall (which keeps it by default) holds the
 # APP_KEY the database was encrypted with: reinstall on top of it.
-if [ "$ACTION" = install ] && [ -z "$MODE" ] && [ ! -x "$PREFIX/phoenix" ] && grep -q '^APP_KEY=.\+' "$ENV_FILE" 2>/dev/null; then
+if [ "$ACTION" = install ] && [ -z "$MODE" ] && [ -z "$HAD_BINARY" ] && grep -q '^APP_KEY=.\+' "$ENV_FILE" 2>/dev/null; then
   info "Found the configuration of an earlier install in $CONF_DIR: reinstalling with it"
   ACTION=repair
   if [ -f "$PTERO_ENV" ]; then
@@ -908,18 +957,20 @@ if [ "$ACTION" = repair ]; then
   if [ -f "$WINGS_MARKER" ] || systemctl cat wings >/dev/null 2>&1; then
     repair_wings || exit 1
   fi
+  [ "$DEMO" = yes ] && setup_demo
   exit 0
 fi
 
 # ---- Update an existing install ----
 
-if [ -x "$PREFIX/phoenix" ] && [ -f "$ENV_FILE" ] && [ -z "$MODE" ]; then
+if [ -n "$HAD_BINARY" ] && [ -f "$ENV_FILE" ] && [ -z "$MODE" ]; then
   info "Phoenix is already installed: updating it"
   install_binary
   chown root:"$RUN_USER" "$ENV_FILE" 2>/dev/null || true
   phx migrate
   systemctl restart "$SERVICE"
   ok "Phoenix updated and restarted"
+  [ "$DEMO" = yes ] && setup_demo
   exit 0
 fi
 
@@ -1177,6 +1228,10 @@ EOF
   fi
 fi
 
+# ---- Public demo ----
+
+[ "$DEMO" = yes ] && setup_demo
+
 # ---- Wings ----
 
 wait_healthy "$PORT" || true
@@ -1201,6 +1256,10 @@ fi
 if [ -n "$WINGS_DONE" ]; then
   printf '  Wings:   %s\n' "$WINGS_DONE"
   printf '           ports %s on %s; open them, the Wings and SFTP ports in any outside firewall\n' "$WINGS_ALLOCATIONS" "$WINGS_IP"
+fi
+if [ "$DEMO" = yes ]; then
+  printf '  Demo:    %s / %s is shown on the login page and can only look, not change anything.\n' "$DEMO_USER" "$DEMO_PASSWORD"
+  printf '           Add it to a server (as owner or subuser) in the admin area to show that server.\n'
 fi
 printf '  Config:  %s\n' "$ENV_FILE"
 printf '  Logs:    journalctl -u %s -f\n' "$SERVICE"

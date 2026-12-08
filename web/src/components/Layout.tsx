@@ -6,6 +6,7 @@ import { LanguageSwitcher } from './LanguageSwitcher'
 import { Logo } from './Logo'
 import { logout } from '../lib/auth'
 import { UserProvider, useUser } from '../lib/user'
+import { useSite } from '../lib/site'
 import { Loading } from './ui'
 import { Slot } from '../extensions/Slot'
 import { extensionPath, useExtensionRoutes } from '../extensions/registry'
@@ -87,6 +88,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+function DemoBanner() {
+  const { t } = useTranslation()
+  const site = useSite()
+  if (!site?.demo) return null
+  return <div className="border-b border-ember-500/30 bg-ember-500/10 px-4 py-2 text-center text-xs text-zinc-200">{t('demoBanner')}</div>
+}
+
 export function Layout() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -105,6 +113,7 @@ export function Layout() {
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
+          <DemoBanner />
           <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3 md:hidden">
             <button type="button" aria-label={t('nav.menu')} className="text-zinc-300" onClick={() => setOpen(true)}>
               ☰

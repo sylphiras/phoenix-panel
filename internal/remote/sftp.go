@@ -19,6 +19,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/hash"
+	"github.com/sylphiras/phoenix-panel/internal/demo"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/orderedmap"
 	"github.com/sylphiras/phoenix-panel/internal/servers"
@@ -86,6 +87,11 @@ func (h *Handler) sftpAuth(w http.ResponseWriter, r *http.Request) error {
 			return reject(true)
 		}
 		return err
+	}
+	// The public demo account's password is shown to everyone, so it must
+	// never open SFTP.
+	if demo.IsUser(&u) {
+		return reject(false)
 	}
 	var s models.Server
 	if err := h.DB.GetContext(ctx, &s, "SELECT * FROM servers WHERE (uuid = ? OR uuidShort = ?) AND node_id = ? LIMIT 1", serverID, serverID, node(r).ID); err != nil {

@@ -86,8 +86,20 @@ export function Login() {
   }
 
   const providers = site?.sso ?? []
+  const demo = site?.demo
   return (
     <AuthCard title={t('title', { name: site?.name || t('common:appName') })} subtitle={t('subtitle')}>
+      {demo && (
+        <div className="mt-6 rounded-xl border border-ember-500/30 bg-ember-500/10 p-3 text-xs text-zinc-200">
+          <p className="font-medium text-ember-400">{t('demo.title')}</p>
+          <p className="mt-1">{t('demo.help')}</p>
+          <p className="mt-2 font-mono">
+            {t('demo.username')}: {demo.username}
+            <br />
+            {t('demo.password')}: {demo.password}
+          </p>
+        </div>
+      )}
       {providers.length > 0 && (
         <div className="mt-6 flex flex-col gap-2">
           {providers.map((p) => (
@@ -110,7 +122,7 @@ export function Login() {
       <form className={`${providers.length > 0 ? 'mt-2' : 'mt-6'} flex flex-col gap-4`} onSubmit={onLogin}>
         <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
           {t('username')}
-          <input className={inputClass} name="user" autoComplete="username" autoFocus required />
+          <input className={inputClass} name="user" autoComplete="username" defaultValue={demo?.username} key={demo ? 'demo' : 'user'} autoFocus required />
         </label>
         <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
           <span className="flex justify-between">
@@ -119,7 +131,15 @@ export function Login() {
               {t('forgot')}
             </Link>
           </span>
-          <input className={inputClass} name="password" type="password" autoComplete="current-password" required />
+          <input
+            className={inputClass}
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            defaultValue={demo?.password}
+            key={demo ? 'demo' : 'password'}
+            required
+          />
         </label>
         <button type="submit" className={buttonClass} disabled={busy}>
           {busy ? t('working') : t('submit')}

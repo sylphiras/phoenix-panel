@@ -95,6 +95,19 @@ type Config struct {
 	// ExtensionsDir is PHOENIX_EXTENSIONS_DIR, where installed extensions
 	// live. It defaults to an "extensions" folder next to the .env file.
 	ExtensionsDir string
+	// Demo is the public demo mode (PHOENIX_DEMO, PHOENIX_DEMO_USER and
+	// PHOENIX_DEMO_PASSWORD), set up by `phoenix demo:enable`.
+	Demo DemoConfig
+}
+
+// DemoConfig is the public demo mode: a shared read-only account whose
+// sign-in details are shown on the login page.
+type DemoConfig struct {
+	Enabled  bool
+	Username string
+	// Password is shown on the login page; it is the demo account's real
+	// password, so it is public by design.
+	Password string
 }
 
 // TLSConfig holds the built-in HTTPS settings.
@@ -240,6 +253,11 @@ func Load(envFile string) (*Config, error) {
 	cfg.HashidsSalt = os.Getenv("HASHIDS_SALT")
 	cfg.HashidsLength = envInt("HASHIDS_LENGTH", 8)
 	cfg.HashidsAlphabet = os.Getenv("HASHIDS_ALPHABET")
+	cfg.Demo = DemoConfig{
+		Enabled:  envBool("PHOENIX_DEMO", false),
+		Username: os.Getenv("PHOENIX_DEMO_USER"),
+		Password: os.Getenv("PHOENIX_DEMO_PASSWORD"),
+	}
 
 	if _, err := url.Parse(cfg.AppURL); err != nil {
 		return nil, fmt.Errorf("APP_URL is not a valid URL: %w", err)
