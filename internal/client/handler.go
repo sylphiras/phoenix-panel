@@ -13,6 +13,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/sylphiras/phoenix-panel/internal/activity"
+	"github.com/sylphiras/phoenix-panel/internal/alerts"
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/backups"
@@ -52,6 +53,8 @@ type Handler struct {
 	Schedules *schedules.Runner
 	// Databases manages server databases.
 	Databases *databases.Manager
+	// Alerts manages alert webhooks (nil disables the routes).
+	Alerts *alerts.Service
 
 	hashidsOnce sync.Once
 	hashidsEnc  *hashids.Hashids
@@ -179,6 +182,10 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Get("/splits", h.w(h.listSplits))
 	r.With(resourceLimit("split", 3, time.Minute)).Post("/splits", h.w(h.storeSplit))
 	r.Delete("/splits/{split}", h.w(h.deleteSplit))
+
+	// Phoenix: resource graphs and alert webhooks.
+	r.Get("/stats", h.w(h.serverStats))
+	h.alertRoutes(r)
 
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))

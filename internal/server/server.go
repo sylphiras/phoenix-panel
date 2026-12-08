@@ -16,6 +16,7 @@ import (
 
 	"github.com/sylphiras/phoenix-panel/internal/activity"
 	"github.com/sylphiras/phoenix-panel/internal/admin"
+	"github.com/sylphiras/phoenix-panel/internal/alerts"
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/application"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
@@ -37,6 +38,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
+	"github.com/sylphiras/phoenix-panel/internal/stats"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
 	"github.com/sylphiras/phoenix-panel/internal/users"
 	"github.com/sylphiras/phoenix-panel/internal/version"
@@ -63,6 +65,8 @@ type Server struct {
 	backups    *backups.Service
 	mailer     *mail.Mailer
 	nodeHealth *nodehealth.Monitor
+	stats      *stats.Collector
+	alerts     *alerts.Service
 	sso        *sso.Handler
 	exts       *extensions.Handler
 }
@@ -111,7 +115,9 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 		s.backups.S3 = &s3.Client{Cfg: s3.Config{Region: cfg.S3Region, Key: cfg.S3Key, Secret: cfg.S3Secret, Bucket: cfg.S3Bucket,
 			Endpoint: cfg.S3Endpoint, PathStyle: cfg.S3PathStyle, Accelerate: cfg.S3Accelerate, StorageClass: cfg.S3StorageClass}}
 	}
-	s.nodeHealth = &nodehealth.Monitor{DB: db, Wings: s.wings, Settings: s.settings, Log: log}
+	s.alerts = &alerts.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, AppName: appName}
+	s.nodeHealth = &nodehealth.Monitor{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnCheck: s.alerts.OnNodeCheck}
+	s.stats = &stats.Collector{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnSamples: s.alerts.OnSamples}
 	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
 		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
@@ -130,6 +136,9 @@ func (s *Server) Background(ctx context.Context) {
 	}
 	if s.nodeHealth != nil {
 		go s.nodeHealth.Loop(ctx)
+	}
+	if s.stats != nil {
+		go s.stats.Loop(ctx)
 	}
 	if s.sessions == nil {
 		return
@@ -219,6 +228,9 @@ func (s *Server) Routes() http.Handler {
 					adm.Routes(r)
 					s.exts.AdminRoutes(r)
 					r.Route("/nodes/health", s.nodeHealth.AdminRoutes)
+					r.Route("/alerts/webhooks", func(r chi.Router) {
+						s.alerts.Routes(r, func(*http.Request) (*uint32, error) { return nil, nil })
+					})
 				})
 				r.Group(func(r chi.Router) {
 					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter(s.cfg.ClientRateLimit).Middleware)
@@ -245,7 +257,7 @@ func (s *Server) Routes() http.Handler {
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)
@@ -383,6 +395,8 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		ServerSplitting bool `json:"server_splitting"`
 		NodeHealth      bool `json:"node_health"`
 		NodeHealthUsers bool `json:"node_health_users"`
+		Graphs          bool `json:"graphs"`
+		ServerAlerts    bool `json:"server_alerts"`
 	}
 	out := struct {
 		Name          string     `json:"name"`
@@ -408,6 +422,8 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 			ServerSplitting: s.settings.Bool(ctx, splits.KeyEnabled),
 			NodeHealth:      s.settings.Bool(ctx, nodehealth.KeyEnabled),
 			NodeHealthUsers: s.settings.Bool(ctx, nodehealth.KeyEnabled) && s.settings.Bool(ctx, nodehealth.KeyPublic),
+			Graphs:          s.settings.Bool(ctx, stats.KeyEnabled),
+			ServerAlerts:    s.settings.Bool(ctx, alerts.KeyEnabled) && s.settings.Bool(ctx, alerts.KeyServerWebhooks),
 		}
 		if s.sso != nil {
 			for _, p := range s.sso.Enabled(ctx) {

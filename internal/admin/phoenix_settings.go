@@ -4,10 +4,12 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/sylphiras/phoenix-panel/internal/alerts"
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
+	"github.com/sylphiras/phoenix-panel/internal/stats"
 )
 
 // Phoenix-only settings (branding, sign-in providers, server splitting and
@@ -35,6 +37,17 @@ func phoenixRules() api.Rules {
 		{Field: nodehealth.KeyEnabled, Rules: boolRule()},
 		{Field: nodehealth.KeyPublic, Rules: boolRule()},
 		{Field: nodehealth.KeyInterval, Rules: "sometimes|required|integer|between:15,3600"},
+		{Field: stats.KeyEnabled, Rules: boolRule()},
+		{Field: stats.KeyInterval, Rules: "sometimes|required|integer|between:15,3600"},
+		{Field: stats.KeyRetention, Rules: "sometimes|required|integer|between:1,90"},
+		{Field: alerts.KeyEnabled, Rules: boolRule()},
+		{Field: alerts.KeyServerWebhooks, Rules: boolRule()},
+		{Field: alerts.KeyCPU, Rules: "sometimes|required|integer|between:1,100"},
+		{Field: alerts.KeyMemory, Rules: "sometimes|required|integer|between:1,100"},
+		{Field: alerts.KeyDisk, Rules: "sometimes|required|integer|between:1,100"},
+		{Field: alerts.KeyDuration, Rules: "sometimes|required|integer|between:0,1440"},
+		{Field: alerts.KeyCooldown, Rules: "sometimes|required|integer|between:1,10080"},
+		{Field: alerts.KeyNodeFailures, Rules: "sometimes|required|integer|between:1,100"},
 	}
 	for _, p := range sso.Providers {
 		rules = append(rules,
@@ -49,20 +62,31 @@ func phoenixRules() api.Rules {
 
 func phoenixAttributes() map[string]string {
 	a := map[string]string{
-		KeyLogoURL:             "Logo URL",
-		sso.KeyLinkByEmail:     "Link accounts by email",
-		sso.KeyRegister:        "Create accounts on first sign-in",
-		splits.KeyEnabled:      "Server splitting",
-		splits.KeyMaxSplits:    "Splits per server",
-		splits.KeyMinMemory:    "Minimum memory",
-		splits.KeyMinDisk:      "Minimum disk",
-		splits.KeyMinCPU:       "Minimum CPU",
-		splits.KeyMaxMemory:    "Maximum memory",
-		splits.KeyMaxDisk:      "Maximum disk",
-		splits.KeyMaxCPU:       "Maximum CPU",
-		nodehealth.KeyEnabled:  "Node health",
-		nodehealth.KeyPublic:   "Show node status to users",
-		nodehealth.KeyInterval: "Check interval",
+		KeyLogoURL:               "Logo URL",
+		sso.KeyLinkByEmail:       "Link accounts by email",
+		sso.KeyRegister:          "Create accounts on first sign-in",
+		splits.KeyEnabled:        "Server splitting",
+		splits.KeyMaxSplits:      "Splits per server",
+		splits.KeyMinMemory:      "Minimum memory",
+		splits.KeyMinDisk:        "Minimum disk",
+		splits.KeyMinCPU:         "Minimum CPU",
+		splits.KeyMaxMemory:      "Maximum memory",
+		splits.KeyMaxDisk:        "Maximum disk",
+		splits.KeyMaxCPU:         "Maximum CPU",
+		nodehealth.KeyEnabled:    "Node health",
+		nodehealth.KeyPublic:     "Show node status to users",
+		nodehealth.KeyInterval:   "Check interval",
+		stats.KeyEnabled:         "Resource graphs",
+		stats.KeyInterval:        "Sample interval",
+		stats.KeyRetention:       "Keep history for",
+		alerts.KeyEnabled:        "Alerts",
+		alerts.KeyServerWebhooks: "Server owner webhooks",
+		alerts.KeyCPU:            "CPU threshold",
+		alerts.KeyMemory:         "Memory threshold",
+		alerts.KeyDisk:           "Disk threshold",
+		alerts.KeyDuration:       "High usage duration",
+		alerts.KeyCooldown:       "Repeat alerts after",
+		alerts.KeyNodeFailures:   "Failed checks before a node is offline",
 	}
 	for _, p := range sso.Providers {
 		a[sso.Key(p.ID, "enabled")] = p.Name + " sign-in"

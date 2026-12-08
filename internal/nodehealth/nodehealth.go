@@ -67,6 +67,9 @@ type Monitor struct {
 	Settings *settings.Store
 	Log      *slog.Logger
 	Now      func() time.Time
+	// OnCheck, when set, is called after each check is saved (alerts use
+	// it to notice a node going offline).
+	OnCheck func(ctx context.Context, n *models.Node, online bool)
 
 	mu sync.Mutex
 }
@@ -199,8 +202,13 @@ func (m *Monitor) Check(ctx context.Context, n *models.Node) error {
 		n.ID, online, now, since, lastOnline, latencyMS, version, statsJSON, errText); err != nil {
 		return err
 	}
-	_, err = m.DB.ExecContext(ctx, "INSERT INTO phoenix_node_checks (node_id, checked_at, online, latency_ms) VALUES (?, ?, ?, ?)", n.ID, now, online, latencyMS)
-	return err
+	if _, err := m.DB.ExecContext(ctx, "INSERT INTO phoenix_node_checks (node_id, checked_at, online, latency_ms) VALUES (?, ?, ?, ?)", n.ID, now, online, latencyMS); err != nil {
+		return err
+	}
+	if m.OnCheck != nil {
+		m.OnCheck(ctx, n, online)
+	}
+	return nil
 }
 
 func describe(err error) string {
