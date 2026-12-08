@@ -222,6 +222,16 @@ func (lq *ListQuery) LimitSQL() string {
 // Pagination builds Fractal's pagination meta. count is the number of items
 // on this page; base is the request URL without query string.
 func Pagination(r *http.Request, total, count, page, perPage int) map[string]any {
+	return pagination(r, total, count, page, perPage, false)
+}
+
+// PaginationWithQuery is Pagination for paginators that call
+// ->appends($request->query()): links keep the other query parameters.
+func PaginationWithQuery(r *http.Request, total, count, page, perPage int) map[string]any {
+	return pagination(r, total, count, page, perPage, true)
+}
+
+func pagination(r *http.Request, total, count, page, perPage int, keepQuery bool) map[string]any {
 	last := int(math.Max(1, math.Ceil(float64(total)/float64(perPage))))
 	type links struct {
 		Previous string `json:"previous,omitempty"`
@@ -229,11 +239,17 @@ func Pagination(r *http.Request, total, count, page, perPage int) map[string]any
 	}
 	var l links
 	base := RequestURL(r)
+	link := func(p int) string {
+		if !keepQuery {
+			return base + "?page=" + strconv.Itoa(p)
+		}
+		return base + "?" + phpQuery(r.URL.RawQuery, p)
+	}
 	if page > 1 {
-		l.Previous = base + "?page=" + strconv.Itoa(page-1)
+		l.Previous = link(page - 1)
 	}
 	if page < last {
-		l.Next = base + "?page=" + strconv.Itoa(page+1)
+		l.Next = link(page + 1)
 	}
 	type pagination struct {
 		Total       int   `json:"total"`
@@ -287,4 +303,31 @@ func placeholders(n int) string {
 
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `_`, `\_`, `%`, `\%`).Replace(s)
+}
+
+// phpQuery rebuilds a query string like Laravel's paginator: the original
+// parameters in order with "page" replaced (or appended), encoded the way
+// http_build_query encodes them.
+func phpQuery(raw string, page int) string {
+	var parts []string
+	replaced := false
+	for _, kv := range strings.Split(raw, "&") {
+		if kv == "" {
+			continue
+		}
+		k, v, _ := strings.Cut(kv, "=")
+		dk, _ := url.QueryUnescape(k)
+		dv, _ := url.QueryUnescape(v)
+		if dk == "page" {
+			if replaced {
+				continue
+			}
+			dv, replaced = strconv.Itoa(page), true
+		}
+		parts = append(parts, url.QueryEscape(dk)+"="+url.QueryEscape(dv))
+	}
+	if !replaced {
+		parts = append(parts, "page="+strconv.Itoa(page))
+	}
+	return strings.Join(parts, "&")
 }

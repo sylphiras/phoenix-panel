@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/application"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
+	"github.com/sylphiras/phoenix-panel/internal/client"
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
@@ -166,7 +168,19 @@ func (s *Server) Routes() http.Handler {
 		notYet := func(w http.ResponseWriter, _ *http.Request) {
 			writeError(w, http.StatusNotImplemented, "NotImplementedHttpException", "This endpoint is not implemented in Phoenix yet.")
 		}
-		r.HandleFunc("/client/*", notYet)
+		if s.auth != nil {
+			cl := &client.Handler{
+				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
+				Cfg: s.cfg, Auth: s.auth, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+			}
+			r.Route("/client", func(r chi.Router) {
+				r.Use(s.statefulSession)
+				cl.Routes(r)
+				r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+					writeError(w, http.StatusNotImplemented, "NotImplementedHttpException", "This endpoint is not implemented in Phoenix yet.")
+				})
+			})
+		}
 		r.HandleFunc("/remote/*", notYet)
 
 		r.NotFound(func(w http.ResponseWriter, r *http.Request) {
@@ -192,6 +206,37 @@ func (s *Server) Routes() http.Handler {
 	})
 	r.With(s.sessions.Middleware()).Handle("/*", s.webPages(index))
 	return r
+}
+
+// statefulSession mirrors Pterodactyl's EnsureStatefulRequests: requests
+// that carry the session cookie, or come from the panel's own pages
+// (Referer/Origin), get a session with CSRF protection. Other requests,
+// such as API clients using a bearer token, are stateless.
+func (s *Server) statefulSession(next http.Handler) http.Handler {
+	withSession := s.sessions.Middleware()(next)
+	appHost := ""
+	if u, err := url.Parse(s.cfg.AppURL); err == nil {
+		appHost = u.Host
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		stateful := false
+		if _, err := r.Cookie(s.cfg.SessionCookie); err == nil {
+			stateful = true
+		} else {
+			ref := r.Header.Get("Referer")
+			if ref == "" {
+				ref = r.Header.Get("Origin")
+			}
+			if u, err := url.Parse(ref); err == nil && u.Host != "" && (u.Host == appHost || u.Host == r.Host) {
+				stateful = true
+			}
+		}
+		if stateful {
+			withSession.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // webPages serves the frontend. Pages need a logged-in user (the "auth" and

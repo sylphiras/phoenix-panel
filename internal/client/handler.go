@@ -1,0 +1,96 @@
+// Package client implements Pterodactyl's Client API (/api/client): the
+// endpoints the panel frontend and user API keys (ptlc_) use.
+package client
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jmoiron/sqlx"
+
+	"github.com/sylphiras/phoenix-panel/internal/activity"
+	"github.com/sylphiras/phoenix-panel/internal/api"
+	"github.com/sylphiras/phoenix-panel/internal/auth"
+	"github.com/sylphiras/phoenix-panel/internal/config"
+	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
+	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/session"
+	"github.com/sylphiras/phoenix-panel/internal/settings"
+)
+
+// Handler serves the Client API.
+type Handler struct {
+	DB       *sqlx.DB
+	Enc      *laravel.Encrypter
+	Log      *slog.Logger
+	Activity *activity.Logger
+	Settings *settings.Store
+	Sessions *session.Store
+	Cfg      *config.Config
+	Auth     *auth.Authenticator
+	// RateLimit is the api.client throttle, applied after authentication.
+	RateLimit func(http.Handler) http.Handler
+	// Revoke disconnects a user from Wings after a password change.
+	Revoke func(ctx context.Context, userID uint32)
+
+	emailLimiter  *api.Attempts
+	routeThrottle *api.RateLimiter
+}
+
+func (h *Handler) w(f api.HandlerFunc) http.HandlerFunc { return api.Wrap(h.Log, f) }
+
+// Routes registers the routes of routes/api-client.php. Authentication is
+// applied here because a few account routes skip the 2FA requirement.
+func (h *Handler) Routes(r chi.Router) {
+	h.emailLimiter = &api.Attempts{Max: 3, Decay: 24 * time.Hour}
+	// The bare "throttle" middleware: 60 requests a minute per user.
+	h.routeThrottle = &api.RateLimiter{Limit: 60, Period: time.Minute, Key: func(r *http.Request) string {
+		if p := auth.FromContext(r.Context()); p != nil {
+			return "u" + p.User.UUID
+		}
+		return auth.ClientIP(r)
+	}}
+
+	// Account routes that work before 2FA has been set up.
+	r.Group(func(r chi.Router) {
+		r.Use(h.Auth.MiddlewareSkipTwoFactor, h.RateLimit, auth.RequireClientKey)
+		r.Get("/account", h.w(h.account))
+		r.Get("/account/two-factor", h.w(h.twoFactorSetup))
+		r.Post("/account/two-factor", h.w(h.twoFactorEnable))
+		r.Post("/account/two-factor/disable", h.w(h.twoFactorDisable))
+	})
+
+	r.Group(func(r chi.Router) {
+		r.Use(h.Auth.Middleware, h.RateLimit, auth.RequireClientKey)
+		r.With(h.routeThrottle.Middleware).Put("/account/email", h.w(h.updateEmail))
+		r.Put("/account/password", h.w(h.updatePassword))
+		r.Get("/account/activity", h.w(h.accountActivity))
+		r.Get("/account/api-keys", h.w(h.listAPIKeys))
+		r.Post("/account/api-keys", h.w(h.storeAPIKey))
+		r.Delete("/account/api-keys/{identifier}", h.w(h.deleteAPIKey))
+		r.Get("/account/ssh-keys", h.w(h.listSSHKeys))
+		r.Post("/account/ssh-keys", h.w(h.storeSSHKey))
+		r.Post("/account/ssh-keys/remove", h.w(h.deleteSSHKey))
+		r.Get("/permissions", h.w(h.permissions))
+	})
+}
+
+func (h *Handler) validator() *api.Validator { return &api.Validator{DB: h.DB} }
+
+func user(r *http.Request) *models.User { return auth.FromContext(r.Context()).User }
+
+// accountEvent starts an activity entry for /account routes, where the
+// AccountSubject middleware makes the user both actor and subject.
+func accountEvent(r *http.Request, event string) *activity.Entry {
+	u := user(r)
+	return activity.FromRequest(r, event).Actor(u.ID).Subject(models.MorphUser, uint64(u.ID))
+}
+
+func (h *Handler) log(r *http.Request, e *activity.Entry) {
+	if err := h.Activity.Log(context.WithoutCancel(r.Context()), e); err != nil {
+		h.Log.Error("writing activity log failed", "event", e.Event, "error", err)
+	}
+}

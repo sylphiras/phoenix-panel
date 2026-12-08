@@ -64,6 +64,29 @@ const (
 // Middleware authenticates the request and enforces 2FA requirements and the
 // key's allowed IPs. Unauthenticated requests get a 401.
 func (a *Authenticator) Middleware(next http.Handler) http.Handler {
+	return a.middleware(next, true)
+}
+
+// MiddlewareSkipTwoFactor authenticates without enforcing the panel's 2FA
+// requirement, for the account routes a user needs to set 2FA up.
+func (a *Authenticator) MiddlewareSkipTwoFactor(next http.Handler) http.Handler {
+	return a.middleware(next, false)
+}
+
+// RequireTwoFactor enforces the 2FA requirement after authentication.
+func (a *Authenticator) RequireTwoFactor(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := FromContext(r.Context()); p != nil {
+			if err := a.checkTwoFactor(r.Context(), p.User); err != nil {
+				api.WriteError(w, r, nil, err)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (a *Authenticator) middleware(next http.Handler, twoFactor bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, err := a.authenticate(r)
 		if err != nil {
@@ -74,9 +97,11 @@ func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 			api.WriteError(w, r, nil, api.ErrUnauthenticated)
 			return
 		}
-		if err := a.checkTwoFactor(r.Context(), p.User); err != nil {
-			api.WriteError(w, r, nil, err)
-			return
+		if twoFactor {
+			if err := a.checkTwoFactor(r.Context(), p.User); err != nil {
+				api.WriteError(w, r, nil, err)
+				return
+			}
 		}
 		if err := checkIP(r, p.Key); err != nil {
 			api.WriteError(w, r, nil, err)

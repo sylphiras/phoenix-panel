@@ -15,7 +15,9 @@ A scenario is {"scenario": name, "normalize"?: [keys], "steps": [case...]}.
 Its steps run in order against Pterodactyl, then against Phoenix, so each
 panel works on its own rows. A step may have "capture": {"var": "dotted.path"}
 to save a value from its response; "{var}" in later paths and string body
-values is replaced with it. Steps with "compare": false only set things up. A case or step with
+values is replaced with it. Steps with "compare": false only set things up. "before_sql" statements
+run (through $COMPAT_MYSQL, default "mysql -uroot ptero") before each
+panel's run, to reset state such as the activity log. A case or step with
 "deviation": "why" documents an intentional difference and is not compared.
 """
 import json
@@ -90,6 +92,14 @@ def lookup(value, path):
     return value
 
 
+def totp(secret, offset=0):
+    import base64, hashlib, hmac, struct, time
+    key = base64.b32decode(secret.upper() + "=" * (-len(secret) % 8))
+    h = hmac.new(key, struct.pack(">Q", int(time.time()) // 30 + offset), hashlib.sha1).digest()
+    o = h[-1] & 15
+    return "%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000)
+
+
 def substitute(value, env):
     if isinstance(value, dict):
         return {k: substitute(v, env) for k, v in value.items()}
@@ -97,13 +107,23 @@ def substitute(value, env):
         return [substitute(v, env) for v in value]
     if isinstance(value, str):
         for k, v in env.items():
+            if value == "{totp:" + k + "}":
+                return totp(str(v))
             if value == "{" + k + "}":
                 return v
             value = value.replace("{" + k + "}", str(v))
     return value
 
 
+def run_sql(statements):
+    import os, shlex, subprocess
+    cmd = shlex.split(os.environ.get("COMPAT_MYSQL", "mysql -uroot ptero"))
+    for stmt in statements:
+        subprocess.run(cmd + ["-e", stmt], check=True)
+
+
 def run_scenario(base, token, scenario):
+    run_sql(scenario.get("before_sql", []))
     env, out = {}, []
     for step in scenario["steps"]:
         status, body = call(base, token, step["method"], substitute(step["path"], env), substitute(step.get("body"), env))

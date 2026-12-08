@@ -513,7 +513,7 @@
    {
     "name": "filter by uuid and username",
     "method": "GET",
-    "path": "/api/application/users?filter[username]=cmp&sort=uuid"
+    "path": "/api/application/users?filter[username]=cmpuser&sort=uuid"
    },
    {
     "name": "pagination",

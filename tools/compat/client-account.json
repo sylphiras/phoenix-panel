@@ -1,0 +1,316 @@
+[
+ {
+  "scenario": "client account",
+  "normalize": [
+   "identifier",
+   "created_at",
+   "last_used_at",
+   "secret_token",
+   "id",
+   "timestamp",
+   "secret",
+   "image_url_data",
+   "tokens",
+   "next",
+   "previous"
+  ],
+  "steps": [
+   {
+    "name": "account",
+    "method": "GET",
+    "path": "/api/client/account"
+   },
+   {
+    "name": "permissions",
+    "method": "GET",
+    "path": "/api/client/permissions"
+   },
+   {
+    "name": "email wrong password",
+    "method": "PUT",
+    "path": "/api/client/account/email",
+    "body": {
+     "email": "x@example.com",
+     "password": "nope"
+    }
+   },
+   {
+    "name": "email invalid",
+    "method": "PUT",
+    "path": "/api/client/account/email",
+    "body": {
+     "email": "not-an-email",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "email taken",
+    "method": "PUT",
+    "path": "/api/client/account/email",
+    "body": {
+     "email": "admin@example.com",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "email unchanged",
+    "method": "PUT",
+    "path": "/api/client/account/email",
+    "body": {
+     "email": "CMPCLIENT@example.com",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "password wrong current",
+    "method": "PUT",
+    "path": "/api/client/account/password",
+    "body": {
+     "current_password": "x",
+     "password": "NewPassword1",
+     "password_confirmation": "NewPassword1"
+    }
+   },
+   {
+    "name": "password invalid",
+    "method": "PUT",
+    "path": "/api/client/account/password",
+    "body": {
+     "current_password": "Password123",
+     "password": "short",
+     "password_confirmation": "other"
+    }
+   },
+   {
+    "name": "password change",
+    "method": "PUT",
+    "path": "/api/client/account/password",
+    "body": {
+     "current_password": "Password123",
+     "password": "NewPassword1",
+     "password_confirmation": "NewPassword1"
+    }
+   },
+   {
+    "name": "password change back",
+    "method": "PUT",
+    "path": "/api/client/account/password",
+    "body": {
+     "current_password": "NewPassword1",
+     "password": "Password123",
+     "password_confirmation": "Password123"
+    }
+   },
+   {
+    "name": "api keys list",
+    "method": "GET",
+    "path": "/api/client/account/api-keys"
+   },
+   {
+    "name": "api key invalid",
+    "method": "POST",
+    "path": "/api/client/account/api-keys",
+    "body": {
+     "allowed_ips": [
+      "1.2.3.4",
+      "nope",
+      5,
+      "10.0.0.0/8"
+     ]
+    }
+   },
+   {
+    "name": "api key create",
+    "method": "POST",
+    "path": "/api/client/account/api-keys",
+    "body": {
+     "description": "harness key",
+     "allowed_ips": [
+      "127.0.0.1",
+      "10.0.0.0/24"
+     ]
+    },
+    "capture": {
+     "key": "attributes.identifier"
+    }
+   },
+   {
+    "name": "api key delete missing",
+    "method": "DELETE",
+    "path": "/api/client/account/api-keys/ptlc_nothere0000"
+   },
+   {
+    "name": "api key delete",
+    "method": "DELETE",
+    "path": "/api/client/account/api-keys/{key}"
+   },
+   {
+    "name": "ssh keys list",
+    "method": "GET",
+    "path": "/api/client/account/ssh-keys"
+   },
+   {
+    "name": "ssh key invalid",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys",
+    "body": {
+     "public_key": "garbage"
+    }
+   },
+   {
+    "name": "ssh key short rsa",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys",
+    "body": {
+     "name": "small",
+     "public_key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQDH5EYbUIsY/wtANcwPXl4OcX3Z36ZmBhgi1i7QGnqQ4svVyA3EmWJFKG64vr4F+leRAoFbNpmFzgt5AFxc7oeXUZSRKD/6+YRMrMMDKCqhhm2/e6pcutMV5vRmP4Mg4f/L6A2qs4YAZpP2ouNgFiqlE8JEeRrw/0qY6ajtX5NT/Q=="
+    }
+   },
+   {
+    "name": "ssh key create ed25519",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys",
+    "body": {
+     "name": "laptop",
+     "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEX7dU9J2f7u5A1Mdznm8CmlL7Ws2FDU+jGKOxwYC6q6 me@host"
+    }
+   },
+   {
+    "name": "ssh key create rsa",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys",
+    "body": {
+     "name": "desktop",
+     "public_key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCjAPwtVtFR9hBbPrGpSQKgO9uKElYmL14m09ahkx91uMHgYdz79hR8NtB7rDQVF5doUJq8OfG8SAx635sdacqBFA+YKo5WXkEawM4qIFwWdZImIDLh5DnbFllVJeh/9wcXs1ahyuV8R1cWqU9ttE1LpT2zbnqCDxm2/0eiERXtS0jlg0H7Jk8QqYx5dKcyzqqO69Kecn+Wq7dmJJtyA/emYDQzuK0Ekn1YZeKiStr2XK3Vo1Q+FXyz+byaSFQnR/S8VRvtheY2FSyebO4f7OGIRwsdDpup1ujVyDd9T2nl9VcveFVutZ2H5C9dhTm6GAMxS9oO1XBVGPLopktSuXiZ"
+    }
+   },
+   {
+    "name": "ssh key duplicate",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys",
+    "body": {
+     "name": "again",
+     "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEX7dU9J2f7u5A1Mdznm8CmlL7Ws2FDU+jGKOxwYC6q6 me@host"
+    }
+   },
+   {
+    "name": "ssh keys list after",
+    "method": "GET",
+    "path": "/api/client/account/ssh-keys"
+   },
+   {
+    "name": "ssh key remove invalid",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys/remove",
+    "body": {}
+   },
+   {
+    "name": "ssh key remove",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys/remove",
+    "body": {
+     "fingerprint": "nP7dXWvojCR5V7CkrLjhavJMSd3LWTij13+80X3dS4c"
+    }
+   },
+   {
+    "name": "ssh key remove unknown",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys/remove",
+    "body": {
+     "fingerprint": "nope"
+    }
+   },
+   {
+    "name": "2fa setup",
+    "method": "GET",
+    "path": "/api/client/account/two-factor",
+    "capture": {
+     "secret": "data.secret"
+    }
+   },
+   {
+    "name": "2fa enable invalid",
+    "method": "POST",
+    "path": "/api/client/account/two-factor",
+    "body": {
+     "code": "12"
+    }
+   },
+   {
+    "name": "2fa enable wrong password",
+    "method": "POST",
+    "path": "/api/client/account/two-factor",
+    "body": {
+     "code": "123456",
+     "password": "x"
+    }
+   },
+   {
+    "name": "2fa enable wrong code",
+    "method": "POST",
+    "path": "/api/client/account/two-factor",
+    "body": {
+     "code": "000000",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "2fa enable",
+    "method": "POST",
+    "path": "/api/client/account/two-factor",
+    "body": {
+     "code": "{totp:secret}",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "2fa setup when enabled",
+    "method": "GET",
+    "path": "/api/client/account/two-factor"
+   },
+   {
+    "name": "2fa disable wrong password",
+    "method": "POST",
+    "path": "/api/client/account/two-factor/disable",
+    "body": {
+     "password": "x"
+    }
+   },
+   {
+    "name": "2fa disable",
+    "method": "POST",
+    "path": "/api/client/account/two-factor/disable",
+    "body": {
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "activity latest",
+    "method": "GET",
+    "path": "/api/client/account/activity?sort=-timestamp&per_page=12&include=actor"
+   },
+   {
+    "name": "activity filtered page 2",
+    "method": "GET",
+    "path": "/api/client/account/activity?filter[event]=ssh-key&sort=-timestamp&per_page=1&page=2"
+   },
+   {
+    "name": "activity bad sort",
+    "method": "GET",
+    "path": "/api/client/account/activity?sort=event"
+   },
+   {
+    "name": "ssh key cleanup",
+    "method": "POST",
+    "path": "/api/client/account/ssh-keys/remove",
+    "body": {
+     "fingerprint": "fXszLO+n3tiIr5zrWRe8CtckhFlLKRqCyXEoL9//Nxw"
+    },
+    "compare": false
+   }
+  ],
+  "before_sql": [
+   "DELETE l FROM activity_logs l JOIN activity_log_subjects s ON s.activity_log_id = l.id WHERE s.subject_type = 'user' AND s.subject_id = (SELECT id FROM users WHERE username = 'cmpclient')"
+  ]
+ }
+]

@@ -51,6 +51,8 @@ type Validator struct {
 
 	errs []ErrorObject
 	data Input
+	// implicit maps fields expanded from a "*" rule to that rule's pattern.
+	implicit map[string]string
 }
 
 // Validate checks input against rules. It returns a 422 *Error listing every
@@ -58,8 +60,12 @@ type Validator struct {
 func (v *Validator) Validate(ctx context.Context, in Input, rules Rules) error {
 	v.data = in
 	v.errs = nil
+	v.implicit = map[string]string{}
 	for _, fr := range rules {
 		for _, m := range Lookup(map[string]any(in), fr.Field) {
+			if strings.Contains(fr.Field, "*") {
+				v.implicit[m.Path] = fr.Field
+			}
 			sub := FieldRules{Field: m.Path, Rules: fr.Rules, Extra: fr.Extra}
 			if err := v.field(ctx, sub, m.Value, m.Present); err != nil {
 				return err
@@ -293,6 +299,13 @@ func (v *Validator) fail(field, rule, msg string) {
 func (v *Validator) attr(field string) string {
 	if a, ok := v.Attributes[field]; ok {
 		return a
+	}
+	// Laravel shows attributes expanded from wildcard rules as they are.
+	if primary, ok := v.implicit[field]; ok {
+		if a, ok := v.Attributes[primary]; ok {
+			return a
+		}
+		return field
 	}
 	return strings.ReplaceAll(field, "_", " ")
 }
@@ -742,4 +755,41 @@ func SortedKeys[M ~map[string]V, V any](m M) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// MergeValidation adds errors from a FormRequest "after" hook to the result
+// of Validate. Errors are grouped by field in first-seen order, like
+// Laravel's MessageBag.
+func MergeValidation(err error, extra []ErrorObject) error {
+	if len(extra) == 0 {
+		return err
+	}
+	var errs []ErrorObject
+	if err != nil {
+		ve, ok := err.(*Error)
+		if !ok || ve.Code != "ValidationException" {
+			return err
+		}
+		errs = append(errs, ve.Objects()...)
+	}
+	field := func(o ErrorObject) string {
+		if m, ok := o.Meta.(ValidationMeta); ok {
+			return m.SourceField
+		}
+		return ""
+	}
+	for _, e := range extra {
+		at := -1
+		for i, o := range errs {
+			if field(o) == field(e) {
+				at = i
+			}
+		}
+		if at < 0 {
+			errs = append(errs, e)
+		} else {
+			errs = append(errs[:at+1], append([]ErrorObject{e}, errs[at+1:]...)...)
+		}
+	}
+	return &Error{Status: http.StatusUnprocessableEntity, Code: "ValidationException", Detail: errs[0].Detail, Extra: errs}
 }
