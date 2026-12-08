@@ -20,7 +20,9 @@
     Existing Pterodactyl panel: pass -Mode Pterodactyl -PterodactylEnv with a
     copy of its .env. Phoenix reuses its database; nothing in it is deleted.
 
-    Running the script again on a machine with Phoenix updates it.
+    When run interactively it asks what to do: install (or update), uninstall
+    or repair. -Install, -Uninstall and -Repair skip that question; with -Yes
+    or redirected input it installs.
 
     Wings itself still needs Linux with Docker: only the panel runs on Windows.
 
@@ -62,7 +64,9 @@ param(
     [string]$DataDir = (Join-Path $env:ProgramData "Phoenix"),
     [switch]$NoFirewall,
     [switch]$Yes,
-    [switch]$Uninstall
+    [switch]$Install,
+    [switch]$Uninstall,
+    [switch]$Repair
 )
 
 $ErrorActionPreference = "Stop"
@@ -155,22 +159,53 @@ $Arch = switch ($env:PROCESSOR_ARCHITECTURE) {
     default { Die "unsupported CPU architecture $($env:PROCESSOR_ARCHITECTURE) (amd64 and arm64 are supported)" }
 }
 
+Write-Host ""
+Write-Host "  Phoenix" -ForegroundColor DarkYellow -NoNewline
+Write-Host " - a modern panel for Pterodactyl Wings (Windows installer)"
+Write-Host ""
+
+# ---- What to do ----
+
+$Action = if ($Uninstall) { "Uninstall" } elseif ($Repair) { "Repair" } elseif ($Install) { "Install" } else { "" }
+if (-not $Action) {
+    if ($Interactive) {
+        $installed = (Test-Path $Exe) -and (Test-Path $EnvFile)
+        if ($installed) { Write-Host "  1) Update      download the latest release and restart" }
+        else { Write-Host "  1) Install" }
+        Write-Host "  2) Uninstall   remove the service, program files and firewall rules; keeps the database"
+        Write-Host "  3) Repair      reinstall the program and service, fix permissions, restart"
+        Write-Host ""
+        while (-not $Action) {
+            $r = Ask "Choose an option" "" "1"
+            switch -Regex ($r.ToLower()) {
+                '^(1|install|update)$' { $Action = "Install" }
+                '^(2|uninstall)$' { $Action = "Uninstall" }
+                '^(3|repair)$' { $Action = "Repair" }
+                default { Warn "enter 1, 2 or 3" }
+            }
+        }
+        Write-Host ""
+    } else {
+        $Action = "Install"
+    }
+}
+
 # ---- Uninstall ----
 
-if ($Uninstall) {
+if ($Action -eq "Uninstall") {
+    if ($Interactive -and -not (AskYesNo "Remove Phoenix from this computer" $false)) { Die "cancelled; nothing was changed" }
     Info "Removing Phoenix"
     if ((Test-Path $Exe) -and (ServiceExists)) { & $Exe service:uninstall | Out-Null }
     elseif (ServiceExists) { sc.exe delete $ServiceName | Out-Null }
     Get-NetFirewallRule -Group "Phoenix panel" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     Remove-Item -Recurse -Force $InstallDir -ErrorAction SilentlyContinue
-    Ok "Phoenix removed. The database and $DataDir were kept; delete them yourself if you no longer need them."
+    if ((Test-Path $DataDir) -and $Interactive -and (AskYesNo "Also delete $DataDir (configuration, logs and certificates)" $false)) {
+        Remove-Item -Recurse -Force $DataDir
+        Ok "Deleted $DataDir"
+    }
+    Ok "Phoenix removed. The database was kept; drop it yourself if you no longer need it."
     exit 0
 }
-
-Write-Host ""
-Write-Host "  Phoenix" -ForegroundColor DarkYellow -NoNewline
-Write-Host " - a modern panel for Pterodactyl Wings (Windows installer)"
-Write-Host ""
 
 # ---- Get the binary ----
 
@@ -229,6 +264,22 @@ function Install-Service {
     if ($LASTEXITCODE -ne 0) { Die "could not install the Windows service" }
     & $Exe service:start
     if ($LASTEXITCODE -ne 0) { Die "the service did not start; see $LogDir\phoenix.log and the Windows Event Log" }
+}
+
+# ---- Repair ----
+
+if ($Action -eq "Repair") {
+    if (-not (Test-Path $EnvFile)) { Die "Phoenix is not installed here ($EnvFile is missing); choose Install instead" }
+    Info "Repairing Phoenix"
+    Install-Binary
+    Set-DataDirPermissions
+    Ok "Fixed permissions on $DataDir"
+    Info "Running database migrations"
+    Phx migrate
+    Install-Service
+    & $Exe service:status
+    Ok "Phoenix is repaired and running"
+    exit 0
 }
 
 # ---- Update an existing install ----
@@ -515,5 +566,5 @@ if ($Https -eq "Proxy") { Write-Host "  Proxy:    forward $Url to http://127.0.0
 Write-Host "  Config:   $EnvFile"
 Write-Host "  Logs:     $LogDir\phoenix.log"
 Write-Host "  Service:  Get-Service Phoenix  /  Restart-Service Phoenix"
-Write-Host "  Update:   run this installer again"
+Write-Host "  Update, repair or uninstall: run this installer again"
 Write-Host ""

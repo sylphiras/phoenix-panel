@@ -115,6 +115,19 @@ jobs:
           .\install.ps1 -Yes -BinaryPath bin\phoenix.exe
           Start-Sleep 3
           (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/phoenix/health).StatusCode
+      - name: Repair with install.ps1
+        shell: powershell
+        run: |
+          & "$env:ProgramFiles\Phoenix\phoenix.exe" service:uninstall
+          .\install.ps1 -Repair -BinaryPath bin\phoenix.exe
+          Start-Sleep 3
+          (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/phoenix/health).StatusCode
+      - name: Uninstall with install.ps1
+        shell: powershell
+        run: |
+          .\install.ps1 -Uninstall -Yes
+          if (Get-Service Phoenix -ErrorAction SilentlyContinue) { throw "the service is still installed" }
+          if (Test-Path "$env:ProgramFiles\Phoenix\phoenix.exe") { throw "phoenix.exe is still there" }
       - name: Show the log
         if: always()
         shell: powershell

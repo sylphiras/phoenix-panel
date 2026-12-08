@@ -10,7 +10,9 @@
 # Existing Pterodactyl panel: Phoenix reuses its .env and database. Nothing
 # in Pterodactyl's database is changed or deleted, so you can switch back.
 #
-# Running the script again on a machine with Phoenix updates it.
+# When run in a terminal it asks what to do: install (or update), uninstall
+# or repair. --install, --uninstall and --repair skip that question; without
+# a terminal it installs.
 #
 # Every question has a flag, so the script also works unattended; run it with
 # --help to see them.
@@ -44,7 +46,7 @@ DB_PASS=""
 PORT="8080"
 FROM_SOURCE="no"
 ASSUME_YES="no"
-UNINSTALL="no"
+ACTION=""        # install | uninstall | repair
 
 # ---- Output helpers ----
 
@@ -125,8 +127,11 @@ Usage: install.sh [options]
   --admin-email, --admin-username, --admin-password
                            the first administrator (fresh installs)
   -y, --yes                accept the defaults for every question
+  --install                install Phoenix, or update it if it is installed
   --uninstall              remove the Phoenix service, binary and nginx site
-                           (keeps the database and $CONF_DIR)
+                           (keeps the database)
+  --repair                 reinstall the binary, rewrite the service, fix file
+                           permissions, run migrations and restart Phoenix
   -h, --help               show this help
 EOF
 }
@@ -156,7 +161,9 @@ while [ $# -gt 0 ]; do
     --admin-username) ADMIN_USER=$2; shift ;;
     --admin-password) ADMIN_PASSWORD=$2; shift ;;
     -y | --yes) ASSUME_YES=yes ;;
-    --uninstall) UNINSTALL=yes ;;
+    --install) ACTION=install ;;
+    --uninstall) ACTION=uninstall ;;
+    --repair) ACTION=repair ;;
     -h | --help) usage; exit 0 ;;
     *) usage; die "unknown option $1" ;;
   esac
@@ -208,20 +215,75 @@ need() { # need command package
 
 random_password() { tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-32}" || true; }
 
+printf '\n%s  Phoenix%s — a modern panel for Pterodactyl Wings\n\n' "$C_BOLD$C_ORANGE" "$C_RESET"
+
+# ---- What to do ----
+
+if [ -z "$ACTION" ]; then
+  if [ -n "$TTY" ] && [ "$ASSUME_YES" != yes ]; then
+    installed=""
+    [ -x "$PREFIX/phoenix" ] && [ -f "$ENV_FILE" ] && installed=yes
+    if [ -n "$installed" ]; then
+      printf '  1) Update      %sdownload the latest release and restart%s\n' "$C_DIM" "$C_RESET" >"$TTY"
+    else
+      printf '  1) Install\n' >"$TTY"
+    fi
+    printf '  2) Uninstall   %sremove the service, binary and nginx site; keeps the database%s\n' "$C_DIM" "$C_RESET" >"$TTY"
+    printf '  3) Repair      %sreinstall the binary and service, fix permissions, restart%s\n\n' "$C_DIM" "$C_RESET" >"$TTY"
+    choice=""
+    while :; do
+      ask choice "Choose an option" 1
+      case "${choice,,}" in
+        1 | install | update) ACTION=install ;;
+        2 | uninstall) ACTION=uninstall ;;
+        3 | repair) ACTION=repair ;;
+        *) warn "enter 1, 2 or 3"; choice=""; continue ;;
+      esac
+      break
+    done
+    printf '\n' >"$TTY"
+  else
+    ACTION=install
+  fi
+fi
+
 # ---- Uninstall ----
 
-if [ "$UNINSTALL" = yes ]; then
+if [ "$ACTION" = uninstall ]; then
+  if [ ! -e "$PREFIX/phoenix" ] && [ ! -e "/etc/systemd/system/$SERVICE.service" ]; then
+    warn "Phoenix does not look installed here; removing whatever is left"
+  fi
+  if [ -n "$TTY" ] && [ "$ASSUME_YES" != yes ]; then
+    confirm=""
+    yes_no confirm "Remove Phoenix from this server" no
+    [ "$confirm" = yes ] || die "cancelled; nothing was changed"
+  fi
   info "Removing Phoenix"
-  systemctl disable --now "$SERVICE" 2>/dev/null || true
+  systemctl disable --now "$SERVICE" >/dev/null 2>&1 || true
   rm -f "/etc/systemd/system/$SERVICE.service" "$PREFIX/phoenix"
   rm -f /etc/nginx/sites-enabled/phoenix.conf /etc/nginx/sites-available/phoenix.conf /etc/nginx/conf.d/phoenix.conf
   systemctl daemon-reload
-  if command -v nginx >/dev/null && nginx -t 2>/dev/null; then systemctl reload nginx || true; fi
-  ok "Phoenix removed. The database and $CONF_DIR were kept; delete them yourself if you no longer need them."
+  # Undo what an install on top of Pterodactyl switched off.
+  for f in /etc/nginx/sites-enabled/pterodactyl.conf.disabled-by-phoenix /etc/nginx/conf.d/pterodactyl.conf.disabled-by-phoenix; do
+    if [ -e "$f" ]; then mv "$f" "${f%.disabled-by-phoenix}"; ok "Re-enabled Pterodactyl's nginx site ${f%.disabled-by-phoenix}"; fi
+  done
+  if crontab -l 2>/dev/null | grep -q '^# disabled by phoenix: '; then
+    crontab -l 2>/dev/null | sed 's/^# disabled by phoenix: //' | crontab -
+    systemctl enable --now pteroq >/dev/null 2>&1 || true
+    ok "Re-enabled Pterodactyl's queue worker (pteroq) and cron job"
+  fi
+  if command -v nginx >/dev/null && nginx -t >/dev/null 2>&1; then systemctl reload nginx || true; fi
+  if [ -d "$CONF_DIR" ] && [ -n "$TTY" ] && [ "$ASSUME_YES" != yes ]; then
+    remove_conf=""
+    yes_no remove_conf "Also delete the configuration in $CONF_DIR (APP_KEY and database settings)" no
+    if [ "$remove_conf" = yes ]; then
+      rm -rf "$CONF_DIR"
+      ok "Deleted $CONF_DIR"
+    fi
+  fi
+  ok "Phoenix removed. The database was kept; drop it yourself if you no longer need it."
   exit 0
 fi
-
-printf '\n%s  Phoenix%s — a modern panel for Pterodactyl Wings\n\n' "$C_BOLD$C_ORANGE" "$C_RESET"
 
 # ---- Get the binary ----
 
@@ -260,6 +322,84 @@ install_binary() {
 
 phx() { "$PREFIX/phoenix" -env "$ENV_FILE" "$@"; }
 
+write_service() {
+cat >"/etc/systemd/system/$SERVICE.service" <<EOF
+[Unit]
+Description=Phoenix panel
+After=network-online.target mariadb.service mysql.service
+Wants=network-online.target
+
+[Service]
+User=$RUN_USER
+Group=$RUN_USER
+ExecStart=$PREFIX/phoenix -env $ENV_FILE serve
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=$CONF_DIR
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+ensure_user() {
+  if ! id "$RUN_USER" >/dev/null 2>&1; then
+    useradd --system --home-dir /var/lib/phoenix --create-home --shell /usr/sbin/nologin "$RUN_USER"
+  fi
+}
+
+env_value() { grep -E "^$1=" "$2" 2>/dev/null | tail -n1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
+
+wait_healthy() { # wait_healthy port
+  for _ in $(seq 1 20); do
+    curl -fsS "http://127.0.0.1:$1/api/phoenix/health" >/dev/null 2>&1 && return 0
+    sleep 0.5
+  done
+  return 1
+}
+
+# ---- Repair ----
+
+if [ "$ACTION" = repair ]; then
+  [ -f "$ENV_FILE" ] || die "Phoenix is not installed here ($ENV_FILE is missing); choose Install instead"
+  info "Repairing Phoenix"
+  ensure_user
+  install_binary
+  install -d -m 0750 -o root -g "$RUN_USER" "$CONF_DIR"
+  chown root:"$RUN_USER" "$ENV_FILE"
+  chmod 0640 "$ENV_FILE"
+  ok "Fixed permissions on $CONF_DIR"
+  write_service
+  systemctl daemon-reload
+  systemctl enable "$SERVICE" >/dev/null 2>&1
+  ok "Rewrote the phoenix service"
+  info "Running database migrations"
+  phx migrate
+  if command -v nginx >/dev/null && ls /etc/nginx/sites-enabled/phoenix.conf /etc/nginx/conf.d/phoenix.conf >/dev/null 2>&1; then
+    if nginx -t >/dev/null 2>&1; then
+      systemctl enable --now nginx >/dev/null 2>&1 || true
+      systemctl reload nginx || true
+      ok "nginx configuration is valid"
+    else
+      warn "nginx rejects its configuration; run 'nginx -t' to see why"
+    fi
+  fi
+  systemctl restart "$SERVICE"
+  listen=$(env_value PHOENIX_LISTEN "$ENV_FILE")
+  port=${listen##*:}
+  if wait_healthy "${port:-8080}"; then
+    ok "Phoenix is repaired and running"
+  else
+    warn "Phoenix did not answer on port ${port:-8080}; see 'journalctl -u $SERVICE -n 50'"
+    exit 1
+  fi
+  exit 0
+fi
+
 # ---- Update an existing install ----
 
 if [ -x "$PREFIX/phoenix" ] && [ -f "$ENV_FILE" ] && [ -z "$MODE" ]; then
@@ -285,8 +425,6 @@ if [ -z "$MODE" ]; then
   fi
 fi
 case "$MODE" in fresh | pterodactyl) ;; *) die "--mode must be fresh or pterodactyl" ;; esac
-
-env_value() { grep -E "^$1=" "$2" 2>/dev/null | tail -n1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
 
 default_tz=$(timedatectl show -p Timezone --value 2>/dev/null || true)
 default_domain=$(hostname -f 2>/dev/null || hostname)
@@ -355,9 +493,7 @@ fi
 
 # ---- System user and binary ----
 
-if ! id "$RUN_USER" >/dev/null 2>&1; then
-  useradd --system --home-dir /var/lib/phoenix --create-home --shell /usr/sbin/nologin "$RUN_USER"
-fi
+ensure_user
 install_binary
 install -d -m 0750 -o root -g "$RUN_USER" "$CONF_DIR"
 
@@ -434,27 +570,7 @@ fi
 
 # ---- Service ----
 
-cat >"/etc/systemd/system/$SERVICE.service" <<EOF
-[Unit]
-Description=Phoenix panel
-After=network-online.target mariadb.service mysql.service
-Wants=network-online.target
-
-[Service]
-User=$RUN_USER
-Group=$RUN_USER
-ExecStart=$PREFIX/phoenix -env $ENV_FILE serve
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadOnlyPaths=$CONF_DIR
-
-[Install]
-WantedBy=multi-user.target
-EOF
+write_service
 systemctl daemon-reload
 systemctl enable --now "$SERVICE" >/dev/null 2>&1
 systemctl restart "$SERVICE"
@@ -516,10 +632,7 @@ fi
 
 # ---- Done ----
 
-for _ in $(seq 1 20); do
-  curl -fsS "http://127.0.0.1:$PORT/api/phoenix/health" >/dev/null 2>&1 && break
-  sleep 0.5
-done
+wait_healthy "$PORT" || true
 
 printf '\n%sPhoenix is ready.%s\n\n' "$C_BOLD$C_GREEN" "$C_RESET"
 printf '  Panel:   %s\n' "$URL"
@@ -533,4 +646,4 @@ else
 fi
 printf '  Config:  %s\n' "$ENV_FILE"
 printf '  Logs:    journalctl -u %s -f\n' "$SERVICE"
-printf '  Update:  run this installer again\n\n'
+printf '  Update, repair or uninstall: run this installer again\n\n'
