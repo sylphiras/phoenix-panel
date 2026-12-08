@@ -43,3 +43,18 @@ func Handler() http.Handler {
 		fileServer.ServeHTTP(w, r)
 	})
 }
+
+// IsFile reports whether path names a file of the built frontend (assets,
+// favicon...), which are served without a session.
+func IsFile(p string) bool {
+	dist, err := fs.Sub(files, "dist")
+	if err != nil {
+		return false
+	}
+	name := strings.TrimPrefix(path.Clean(p), "/")
+	if name == "" || name == "index.html" {
+		return false
+	}
+	st, err := fs.Stat(dist, name)
+	return err == nil && !st.IsDir()
+}

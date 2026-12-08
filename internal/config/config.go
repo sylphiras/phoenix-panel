@@ -9,6 +9,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -45,6 +46,15 @@ type Config struct {
 	ClientRateLimit            int
 	ApplicationRateLimit       int
 	BackupDriver               string
+
+	// Session settings (config/session.php).
+	SessionCookie   string
+	SessionLifetime time.Duration
+	SessionSecure   bool
+	SessionSameSite http.SameSite
+	// TwoFactorWindow is APP_2FA_WINDOW: how many 30 second steps either
+	// side of now a TOTP code is accepted for.
+	TwoFactorWindow int64
 }
 
 // DBConfig holds MySQL/MariaDB connection settings.
@@ -97,6 +107,18 @@ func Load(envFile string) (*Config, error) {
 		BackupDriver:               get("APP_BACKUP_DRIVER", "wings"),
 	}
 	cfg.DB.Timezone = cfg.Timezone
+	cfg.SessionCookie = get("SESSION_COOKIE", slug(get("APP_NAME", "pterodactyl"))+"_session")
+	cfg.SessionLifetime = time.Duration(envInt("SESSION_LIFETIME", 720)) * time.Minute
+	cfg.SessionSecure = envBool("SESSION_SECURE_COOKIE", strings.HasPrefix(cfg.AppURL, "https://"))
+	switch strings.ToLower(get("SESSION_SAME_SITE", "lax")) {
+	case "strict":
+		cfg.SessionSameSite = http.SameSiteStrictMode
+	case "none":
+		cfg.SessionSameSite = http.SameSiteNoneMode
+	default:
+		cfg.SessionSameSite = http.SameSiteLaxMode
+	}
+	cfg.TwoFactorWindow = int64(envInt("APP_2FA_WINDOW", 4))
 
 	if _, err := url.Parse(cfg.AppURL); err != nil {
 		return nil, fmt.Errorf("APP_URL is not a valid URL: %w", err)
@@ -155,4 +177,23 @@ func envInt(key string, fallback int) int {
 		return n
 	}
 	return fallback
+}
+
+// slug mirrors Str::slug($s, '_') for ASCII names.
+func slug(s string) string {
+	var b strings.Builder
+	sep := false
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			if sep && b.Len() > 0 {
+				b.WriteByte('_')
+			}
+			sep = false
+			b.WriteRune(r)
+		default:
+			sep = true
+		}
+	}
+	return b.String()
 }

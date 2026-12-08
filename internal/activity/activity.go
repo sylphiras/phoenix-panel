@@ -13,6 +13,7 @@ import (
 
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/orderedmap"
 )
 
 // Subject is a model the event is about.
@@ -33,7 +34,7 @@ type Entry struct {
 	APIKeyID  *uint32
 	Subjects  []Subject
 	// Properties is serialized as a JSON object ([] when empty, as PHP does).
-	Properties map[string]any
+	Properties *orderedmap.Map
 	Batch      *string
 }
 
@@ -43,7 +44,7 @@ type Logger struct{ DB *sqlx.DB }
 // FromRequest starts an entry with the request IP, actor and API key filled
 // in, as ActivityLogService::getActivity does.
 func FromRequest(r *http.Request, event string) *Entry {
-	e := &Entry{Event: event, IP: auth.ClientIP(r), Properties: map[string]any{}}
+	e := &Entry{Event: event, IP: auth.ClientIP(r), Properties: orderedmap.New()}
 	if p := auth.FromContext(r.Context()); p != nil {
 		id := uint64(p.User.ID)
 		t := models.MorphUser
@@ -69,14 +70,14 @@ func (e *Entry) Subject(typ string, id uint64) *Entry {
 
 // Property sets a property.
 func (e *Entry) Property(key string, value any) *Entry {
-	e.Properties[key] = value
+	e.Properties.Set(key, value)
 	return e
 }
 
 // Log saves the entry.
 func (l *Logger) Log(ctx context.Context, e *Entry) error {
 	props := []byte("[]")
-	if len(e.Properties) > 0 {
+	if e.Properties.Len() > 0 {
 		b, err := json.Marshal(e.Properties)
 		if err != nil {
 			return err
@@ -108,4 +109,22 @@ func (l *Logger) Log(ctx context.Context, e *Entry) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// WithRequestMetadata adds the request's IP and user agent as properties
+// (ActivityLogService::withRequestMetadata).
+func (e *Entry) WithRequestMetadata(r *http.Request) *Entry {
+	var ua any
+	if v := r.UserAgent(); v != "" {
+		ua = v
+	}
+	return e.Property("ip", auth.ClientIP(r)).Property("useragent", ua)
+}
+
+// Actor sets the user who performed the event.
+func (e *Entry) Actor(userID uint32) *Entry {
+	id := uint64(userID)
+	t := models.MorphUser
+	e.ActorID, e.ActorType = &id, &t
+	return e
 }

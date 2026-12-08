@@ -1,0 +1,61 @@
+// Invisible reCAPTCHA, used when the panel has it enabled (it is on by
+// default in Pterodactyl).
+
+interface Grecaptcha {
+  ready(cb: () => void): void
+  render(el: HTMLElement, opts: { sitekey: string; size: 'invisible'; callback: (token: string) => void }): number
+  execute(id?: number): void
+  reset(id?: number): void
+}
+
+declare global {
+  interface Window {
+    grecaptcha?: Grecaptcha
+  }
+}
+
+export interface SiteConfig {
+  name: string
+  recaptcha: { enabled: boolean; site_key: string }
+}
+
+let config: Promise<SiteConfig> | undefined
+
+export function siteConfig(): Promise<SiteConfig> {
+  config ??= fetch('/api/phoenix/meta', { headers: { Accept: 'application/json' } }).then((r) => r.json())
+  return config
+}
+
+let script: Promise<void> | undefined
+
+function loadScript(): Promise<void> {
+  script ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = 'https://www.google.com/recaptcha/api.js?render=explicit'
+    s.async = true
+    s.onload = () => window.grecaptcha?.ready(() => resolve())
+    s.onerror = () => reject(new Error('reCAPTCHA failed to load'))
+    document.head.appendChild(s)
+  })
+  return script
+}
+
+/** Returns a reCAPTCHA token, or undefined when reCAPTCHA is disabled. */
+export async function recaptchaToken(): Promise<string | undefined> {
+  const cfg = await siteConfig()
+  if (!cfg.recaptcha?.enabled) return undefined
+  await loadScript()
+  return new Promise((resolve) => {
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const id = window.grecaptcha!.render(el, {
+      sitekey: cfg.recaptcha.site_key,
+      size: 'invisible',
+      callback: (token) => {
+        resolve(token)
+        el.remove()
+      },
+    })
+    window.grecaptcha!.execute(id)
+  })
+}

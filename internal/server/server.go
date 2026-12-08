@@ -20,10 +20,14 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
+	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/notify"
+	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
 	"github.com/sylphiras/phoenix-panel/internal/users"
 	"github.com/sylphiras/phoenix-panel/internal/version"
+	"github.com/sylphiras/phoenix-panel/internal/webauth"
 	"github.com/sylphiras/phoenix-panel/internal/webui"
 	"github.com/sylphiras/phoenix-panel/internal/wings"
 )
@@ -40,6 +44,8 @@ type Server struct {
 	activity  *activity.Logger
 	databases *databases.Manager
 	auth      *auth.Authenticator
+	sessions  *session.Store
+	notify    *notify.Notifier
 }
 
 // New creates a Server. db may be nil in tests, which disables the APIs that
@@ -60,9 +66,33 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s.wings = &wings.Client{Enc: enc, InsecureTLS: cfg.Env != "production"}
 	s.activity = &activity.Logger{DB: db}
 	s.databases = &databases.Manager{DB: db, Enc: enc, Enabled: cfg.ClientDatabasesEnabled, AllowRandom: cfg.ClientDatabasesAllowRandom}
-	s.auth = &auth.Authenticator{DB: db, Encrypter: enc, Settings: s.settings}
+	s.sessions = &session.Store{DB: db, Enc: enc, Cookie: cfg.SessionCookie, Lifetime: cfg.SessionLifetime,
+		Secure: cfg.SessionSecure, SameSite: cfg.SessionSameSite}
+	s.auth = &auth.Authenticator{DB: db, Encrypter: enc, Settings: s.settings, Sessions: session.Resolver}
+	appName := func(ctx context.Context) string { return s.settings.Get(ctx, "app:name") }
+	s.notify = &notify.Notifier{DB: db, AppURL: cfg.AppURL, AppName: appName,
+		Mailer: &mail.Mailer{Settings: s.settings, Enc: enc, Log: log, AppName: appName, AppURL: cfg.AppURL}}
 	users.Revoke = s.revokeUser
 	return s
+}
+
+// Background runs periodic housekeeping until ctx ends.
+func (s *Server) Background(ctx context.Context) {
+	if s.sessions == nil {
+		return
+	}
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if err := s.sessions.Expired(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("removing expired sessions failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // revokeUser disconnects a user from websockets and SFTP on every node that
@@ -126,7 +156,7 @@ func (s *Server) Routes() http.Handler {
 		if s.auth != nil {
 			app := &application.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Cfg: s.cfg,
-				Wings: s.wings, Databases: s.databases,
+				Wings: s.wings, Databases: s.databases, Notify: s.notify,
 			}
 			r.Route("/application", func(r chi.Router) {
 				r.Use(s.auth.Middleware, auth.RequireAdmin, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
@@ -148,8 +178,46 @@ func (s *Server) Routes() http.Handler {
 		})
 	})
 
-	r.Handle("/*", webui.Handler())
+	if s.sessions == nil {
+		r.Handle("/*", webui.Handler())
+		return r
+	}
+	index := webui.Handler()
+	r.Route("/auth", func(r chi.Router) {
+		r.Use(s.sessions.Middleware())
+		(&webauth.Handler{
+			DB: s.db, Enc: s.enc, Settings: s.settings, Activity: s.activity, Notify: s.notify,
+			Sessions: s.sessions, Log: s.log, AppURL: s.cfg.AppURL, TwoFactorWindow: s.cfg.TwoFactorWindow, Index: index,
+		}).Routes(r)
+	})
+	r.With(s.sessions.Middleware()).Handle("/*", s.webPages(index))
 	return r
+}
+
+// webPages serves the frontend. Pages need a logged-in user (the "auth" and
+// RequireTwoFactorAuthentication middleware of routes/base.php); built
+// files are public.
+func (s *Server) webPages(index http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if webui.IsFile(r.URL.Path) || r.URL.Path == "/locales/locale.json" {
+			index.ServeHTTP(w, r)
+			return
+		}
+		u, err := session.From(r).User(r.Context())
+		if err != nil {
+			api.WriteError(w, r, s.log, err)
+			return
+		}
+		if u == nil {
+			http.Redirect(w, r, s.cfg.AppURL+"/auth/login", http.StatusFound)
+			return
+		}
+		if r.URL.Path != "/account" && !strings.HasPrefix(r.URL.Path, "/account/") && s.auth.TwoFactorMissing(r.Context(), u) {
+			http.Redirect(w, r, s.cfg.AppURL+"/account", http.StatusFound)
+			return
+		}
+		index.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
@@ -169,12 +237,24 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, status)
 }
 
-func (s *Server) meta(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
-		"name":           s.cfg.AppName,
-		"version":        version.Version,
-		"default_locale": s.cfg.Locale,
-	})
+func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
+	type recaptcha struct {
+		Enabled bool   `json:"enabled"`
+		SiteKey string `json:"site_key"`
+	}
+	out := struct {
+		Name          string    `json:"name"`
+		Version       string    `json:"version"`
+		DefaultLocale string    `json:"default_locale"`
+		Recaptcha     recaptcha `json:"recaptcha"`
+	}{s.cfg.AppName, version.Version, s.cfg.Locale, recaptcha{}}
+	if s.settings != nil {
+		ctx := r.Context()
+		out.Name = s.settings.Get(ctx, "app:name")
+		out.DefaultLocale = s.settings.Get(ctx, "app:locale")
+		out.Recaptcha = recaptcha{s.settings.Bool(ctx, "recaptcha:enabled"), s.settings.Get(ctx, "recaptcha:website_key")}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) requestLogger(next http.Handler) http.Handler {

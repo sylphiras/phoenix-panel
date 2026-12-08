@@ -1,58 +1,103 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LanguageSwitcher } from '../components/LanguageSwitcher'
-import { Logo } from '../components/Logo'
+import { Link } from 'react-router'
+import { AuthCard, buttonClass, FormMessage, inputClass } from '../components/AuthCard'
+import { checkpoint, login, type LoginResult } from '../lib/auth'
+import { recaptchaToken } from '../lib/recaptcha'
 
-const inputClass =
-  'w-full rounded-xl border border-white/10 bg-ink-800/80 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-ember-500 focus:ring-4 focus:ring-ember-500/15'
+function finish(result: LoginResult) {
+  if (result.complete) {
+    // A full page load picks up the new session everywhere.
+    window.location.assign(result.intended || '/')
+  }
+}
 
 export function Login() {
-  const { t } = useTranslation('auth')
-  const [notice, setNotice] = useState(false)
+  const { t } = useTranslation(['auth', 'common'])
+  const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const [token, setToken] = useState<string>()
+  const [recovery, setRecovery] = useState(false)
 
-  const onSubmit = (e: FormEvent) => {
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await fn()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('common:errors.generic'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onLogin = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    // Authentication against the Pterodactyl users table lands in milestone 2.
-    setNotice(true)
+    const form = new FormData(e.currentTarget)
+    void run(async () => {
+      const result = await login(String(form.get('user')), String(form.get('password')), await recaptchaToken())
+      if (result.complete) finish(result)
+      else setToken(result.confirmation_token)
+    })
+  }
+
+  const onCheckpoint = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const code = String(new FormData(e.currentTarget).get('code')).trim()
+    void run(async () => finish(await checkpoint(token!, code, recovery)))
+  }
+
+  if (token) {
+    return (
+      <AuthCard title={t('checkpoint.title')} subtitle={t(recovery ? 'checkpoint.recoveryHelp' : 'checkpoint.codeHelp')}>
+        <form className="mt-6 flex flex-col gap-4" onSubmit={onCheckpoint}>
+          <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+            {t(recovery ? 'checkpoint.recovery' : 'checkpoint.code')}
+            <input
+              key={String(recovery)}
+              className={`${inputClass} font-mono tracking-widest`}
+              name="code"
+              autoComplete="one-time-code"
+              inputMode={recovery ? 'text' : 'numeric'}
+              pattern={recovery ? undefined : '[0-9]{6}'}
+              maxLength={recovery ? 64 : 6}
+              autoFocus
+              required
+            />
+          </label>
+          <button type="submit" className={buttonClass} disabled={busy}>
+            {t('checkpoint.submit')}
+          </button>
+          {error && <FormMessage kind="error">{error}</FormMessage>}
+          <button type="button" className="text-xs text-ember-400 hover:text-ember-500" onClick={() => setRecovery(!recovery)}>
+            {t(recovery ? 'checkpoint.useCode' : 'checkpoint.useRecovery')}
+          </button>
+        </form>
+      </AuthCard>
+    )
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
-      <div className="phoenix-gradient pointer-events-none absolute -top-40 left-1/2 size-[36rem] -translate-x-1/2 rounded-full opacity-20 blur-3xl" />
-      <div className="glass relative w-full max-w-sm rounded-3xl p-8 shadow-2xl shadow-black/40">
-        <Logo size={36} />
-        <h1 className="mt-6 text-xl font-semibold text-white">{t('title')}</h1>
-        <p className="mt-1 text-sm text-zinc-400">{t('subtitle')}</p>
-
-        <form className="mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
-          <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-            {t('username')}
-            <input className={inputClass} name="user" autoComplete="username" required />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-            <span className="flex justify-between">
-              {t('password')}
-              <a href="#" className="text-ember-400 hover:text-ember-500">
-                {t('forgot')}
-              </a>
-            </span>
-            <input className={inputClass} name="password" type="password" autoComplete="current-password" required />
-          </label>
-          <label className="flex items-center gap-2 text-sm text-zinc-400">
-            <input type="checkbox" className="accent-ember-500" /> {t('remember')}
-          </label>
-          <button
-            type="submit"
-            className="phoenix-gradient mt-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-ember-500/25 transition hover:brightness-110 active:scale-[0.99]"
-          >
-            {t('submit')}
-          </button>
-          {notice && <p className="rounded-xl bg-white/[0.04] p-3 text-xs text-zinc-400">{t('notReady')}</p>}
-        </form>
-      </div>
-      <div className="absolute bottom-6">
-        <LanguageSwitcher />
-      </div>
-    </div>
+    <AuthCard title={t('title')} subtitle={t('subtitle')}>
+      <form className="mt-6 flex flex-col gap-4" onSubmit={onLogin}>
+        <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+          {t('username')}
+          <input className={inputClass} name="user" autoComplete="username" autoFocus required />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+          <span className="flex justify-between">
+            {t('password')}
+            <Link to="/auth/password" className="text-ember-400 hover:text-ember-500">
+              {t('forgot')}
+            </Link>
+          </span>
+          <input className={inputClass} name="password" type="password" autoComplete="current-password" required />
+        </label>
+        <button type="submit" className={buttonClass} disabled={busy}>
+          {busy ? t('working') : t('submit')}
+        </button>
+        {error && <FormMessage kind="error">{error}</FormMessage>}
+      </form>
+    </AuthCard>
   )
 }

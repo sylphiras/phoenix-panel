@@ -4,6 +4,7 @@ package hash
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"math/big"
 	"strings"
 
@@ -47,3 +48,6 @@ func RandomString(n int) string {
 	}
 	return string(b)
 }
+
+// Equal compares two strings in constant time (hash_equals).
+func Equal(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }

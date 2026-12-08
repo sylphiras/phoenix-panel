@@ -111,3 +111,14 @@ func (s *Store) lookup(ctx context.Context, key string) (string, bool) {
 	v, ok := s.values[key]
 	return v, ok
 }
+
+// Raw returns a stored setting without defaults or normalisation; the key
+// includes its "settings::" prefix.
+func (s *Store) Raw(ctx context.Context, key string) (string, bool) { return s.lookup(ctx, key) }
+
+// Invalidate drops the cache so the next read sees new values.
+func (s *Store) Invalidate() {
+	s.mu.Lock()
+	s.loaded = time.Time{}
+	s.mu.Unlock()
+}

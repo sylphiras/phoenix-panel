@@ -305,3 +305,9 @@ func Authorize(r *http.Request, resource string, action int) error {
 	}
 	return nil
 }
+
+// TwoFactorMissing reports whether the panel requires 2FA for this user and
+// they have not enabled it.
+func (a *Authenticator) TwoFactorMissing(ctx context.Context, u *models.User) bool {
+	return a.checkTwoFactor(ctx, u) != nil
+}

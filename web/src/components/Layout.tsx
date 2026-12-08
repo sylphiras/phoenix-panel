@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { HealthBadge } from './HealthBadge'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { Logo } from './Logo'
+import { logout } from '../lib/auth'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${
@@ -33,6 +34,13 @@ export function Layout() {
         <div className="flex flex-col gap-3 px-2">
           <HealthBadge />
           <LanguageSwitcher />
+          <button
+            type="button"
+            className="rounded-xl px-3 py-2 text-start text-sm text-zinc-400 transition-colors hover:bg-white/[0.03] hover:text-zinc-200"
+            onClick={() => void logout().finally(() => window.location.assign('/auth/login'))}
+          >
+            {t('nav.signOut')}
+          </button>
         </div>
       </aside>
       <main className="flex-1 px-6 py-8 md:px-10">
