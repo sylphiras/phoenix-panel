@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Outlet } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
+import { Slot } from '../../extensions/Slot'
+import { extensionPath, useExtensionRoutes } from '../../extensions/registry'
+import { accountPages } from '../../extensions/slots'
 import { ActivityList } from '../../components/ActivityList'
 import { QrCode } from '../../components/QrCode'
 import {
@@ -29,6 +32,13 @@ import { useUser } from '../../lib/user'
 
 export function AccountLayout() {
   const { t } = useTranslation('account')
+  const { user } = useUser()
+  const location = useLocation()
+  const extTabs = useExtensionRoutes('account')
+    .filter(({ route }) => route.name && (!route.adminOnly || user?.admin))
+    .map(({ ext, route }) => ({ to: extensionPath('/account', ext.identifier, route.path), label: route.name! }))
+  const sub = location.pathname.split('/')[2] ?? ''
+  const page = sub === '' ? 'overview' : (accountPages as readonly string[]).includes(sub) ? sub : null
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
@@ -38,9 +48,12 @@ export function AccountLayout() {
           { to: '/account/api', label: t('tabs.api') },
           { to: '/account/ssh', label: t('tabs.ssh') },
           { to: '/account/activity', label: t('tabs.activity') },
+          ...extTabs,
         ]}
       />
+      {page && <Slot name={`account.${page}.before` as 'account.overview.before'} />}
       <Outlet />
+      {page && <Slot name={`account.${page}.after` as 'account.overview.after'} />}
     </div>
   )
 }

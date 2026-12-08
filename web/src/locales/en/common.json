@@ -44,5 +44,9 @@
   "activity": {
     "empty": "No activity yet",
     "system": "System"
+  },
+  "extensions": {
+    "pageMissing": "This page does not exist, or its extension is disabled.",
+    "forbidden": "You do not have permission to view this page."
   }
 }

@@ -92,6 +92,9 @@ type Config struct {
 	NewServerIdentifiers bool
 	// HideAdminActivity is APP_ACTIVITY_HIDE_ADMIN.
 	HideAdminActivity bool
+	// ExtensionsDir is PHOENIX_EXTENSIONS_DIR, where installed extensions
+	// live. It defaults to an "extensions" folder next to the .env file.
+	ExtensionsDir string
 }
 
 // TLSConfig holds the built-in HTTPS settings.
@@ -184,6 +187,14 @@ func Load(envFile string) (*Config, error) {
 			dir = filepath.Dir(envFile)
 		}
 		cfg.TLS.ACMECacheDir = filepath.Join(dir, "certs")
+	}
+	cfg.ExtensionsDir = os.Getenv("PHOENIX_EXTENSIONS_DIR")
+	if cfg.ExtensionsDir == "" {
+		dir := "."
+		if envFile != "" {
+			dir = filepath.Dir(envFile)
+		}
+		cfg.ExtensionsDir = filepath.Join(dir, "extensions")
 	}
 	if (cfg.TLS.CertFile == "") != (cfg.TLS.KeyFile == "") {
 		return nil, errors.New("PHOENIX_TLS_CERT and PHOENIX_TLS_KEY must be set together")

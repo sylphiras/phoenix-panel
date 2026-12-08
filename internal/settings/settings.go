@@ -124,3 +124,14 @@ func (s *Store) Invalidate() {
 	s.loaded = time.Time{}
 	s.mu.Unlock()
 }
+
+// DeletePrefix removes every stored setting whose key (without its
+// "settings::" prefix) starts with prefix.
+func (s *Store) DeletePrefix(ctx context.Context, prefix string) error {
+	like := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace("settings::"+prefix) + "%"
+	_, err := s.db.ExecContext(ctx, "DELETE FROM settings WHERE `key` LIKE ?", like)
+	s.mu.Lock()
+	s.loaded = time.Time{}
+	s.mu.Unlock()
+	return err
+}

@@ -73,3 +73,14 @@ export async function requestRaw(method: string, url: string, body?: BodyInit, c
   }
   return text
 }
+
+/** POSTs a multipart form (file uploads) and parses the JSON reply. */
+export async function upload<T>(url: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+  const xsrf = cookie('XSRF-TOKEN')
+  if (xsrf) headers['X-XSRF-TOKEN'] = xsrf
+  const res = await fetch(url, { method: 'POST', headers, credentials: 'same-origin', body: form })
+  const data = await res.json().catch(() => undefined)
+  if (!res.ok) throw new HttpError(res.status, data?.errors ?? [], res.statusText)
+  return data as T
+}
