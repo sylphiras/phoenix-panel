@@ -5,7 +5,8 @@
 //	phoenix version   print the version
 //
 // plus the management commands in commands.go (user:make, environment:setup
-// and so on; Pterodactyl's "p:" prefix is accepted too). Run `phoenix help`.
+// and so on; Pterodactyl's "p:" prefix is accepted too) and, on Windows, the
+// service:* commands in service_windows.go. Run `phoenix help`.
 package main
 
 import (
@@ -13,10 +14,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"syscall"
 	"time"
@@ -31,16 +34,27 @@ import (
 )
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	// Under the Windows service manager there is no console: the service
+	// handler cancels the context on stop and records errors in the log.
+	if isWindowsService() {
+		if err := runAsService(func(ctx context.Context) error { return run(ctx, os.Args[1:]) }); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "phoenix:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string) error {
+func run(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("phoenix", flag.ContinueOnError)
 	envFile := fs.String("env", ".env", "path to the .env file (a Pterodactyl .env works as is)")
 	debug := fs.Bool("debug", false, "enable debug logging")
+	logFile := fs.String("log", "", "write the log to this file instead of the console")
 	fs.Usage = func() {
 		w := fs.Output()
 		fmt.Fprintln(w, "Usage: phoenix [-env file] <command> [command flags]")
@@ -62,13 +76,19 @@ func run(args []string) error {
 	if *debug {
 		level = slog.LevelDebug
 	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	var out io.Writer = os.Stderr
+	if *logFile != "" {
+		f, err := openLogFile(*logFile)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		out = f
+	}
+	log := slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))
 
 	if c := findCommand(fs.Arg(0)); c != nil {
-		return c.run(ctx, &globals{envFile: *envFile}, fs.Args()[1:])
+		return c.run(ctx, &globals{envFile: *envFile, logFile: *logFile, debug: *debug}, fs.Args()[1:])
 	}
 	switch cmd := fs.Arg(0); cmd {
 	case "help", "-h", "--help":
@@ -86,12 +106,18 @@ func run(args []string) error {
 	case "serve", "":
 		cfg, err := config.Load(*envFile)
 		if err != nil {
+			log.Error("loading the configuration", "error", err)
 			return err
 		}
 		if err := migrate(ctx, cfg, log); err != nil {
+			log.Error("preparing the database", "error", err)
 			return err
 		}
-		return serve(ctx, cfg, log)
+		if err := serve(ctx, cfg, log); err != nil {
+			log.Error("server stopped", "error", err)
+			return err
+		}
+		return nil
 	default:
 		fs.Usage()
 		return fmt.Errorf("unknown command %q", cmd)
@@ -139,23 +165,80 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+	servers := []*http.Server{srv}
+	listen := []func() error{srv.ListenAndServe}
+	scheme := "http"
 
-	errc := make(chan error, 1)
-	go func() {
-		log.Info("phoenix listening", "addr", cfg.Listen, "version", version.Version)
-		errc <- srv.ListenAndServe()
-	}()
+	if cfg.TLS.Enabled() {
+		tlsConfig, plain, err := builtinTLS(cfg, log)
+		if err != nil {
+			return err
+		}
+		scheme = "https"
+		srv.TLSConfig = tlsConfig
+		// The certificate comes from TLSConfig, so no file names here.
+		listen[0] = func() error { return srv.ListenAndServeTLS("", "") }
+		if cfg.TLS.RedirectListen != "" {
+			redirect := &http.Server{
+				Addr:              cfg.TLS.RedirectListen,
+				Handler:           plain,
+				ReadHeaderTimeout: 10 * time.Second,
+				IdleTimeout:       30 * time.Second,
+			}
+			servers = append(servers, redirect)
+			listen = append(listen, func() error {
+				log.Info("redirecting http to https", "addr", redirect.Addr)
+				return redirect.ListenAndServe()
+			})
+		}
+	}
+
+	errc := make(chan error, len(servers))
+	log.Info("phoenix listening", "addr", cfg.Listen, "scheme", scheme, "version", version.Version)
+	for _, l := range listen {
+		go func() { errc <- l() }()
+	}
+
+	shutdown := func() error {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var first error
+		for _, s := range servers {
+			if err := s.Shutdown(shutdownCtx); err != nil && first == nil {
+				first = err
+			}
+		}
+		return first
+	}
 
 	select {
 	case err := <-errc:
+		_ = shutdown()
 		if !errors.Is(err, http.ErrServerClosed) {
 			return err
 		}
 		return nil
 	case <-ctx.Done():
 		log.Info("shutting down")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		return srv.Shutdown(shutdownCtx)
+		return shutdown()
 	}
+}
+
+// openLogFile opens path for appending. A log over 10 MB is renamed to
+// path.1 first (replacing an older one), so it cannot fill the disk.
+func openLogFile(path string) (*os.File, error) {
+	if dir := filepath.Dir(path); dir != "" {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			return nil, fmt.Errorf("creating the log folder: %w", err)
+		}
+	}
+	if fi, err := os.Stat(path); err == nil && fi.Size() > 10<<20 {
+		_ = os.Remove(path + ".1")
+		_ = os.Rename(path, path+".1")
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640)
+	if err != nil {
+		return nil, fmt.Errorf("opening the log file: %w", err)
+	}
+	return f, nil
 }

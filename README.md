@@ -42,6 +42,61 @@ service and binary but keeps your database and configuration.
 Until the first release is published, add `--from-source` (needs Go and
 Node.js 22).
 
+### Windows
+
+The panel also runs natively on Windows 10/11 and Windows Server 2019 or
+newer (x64 or ARM64). Wings, the daemon on your game server nodes, still
+needs Linux with Docker. In an elevated PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/sylphiras/phoenix-panel/main/install.ps1 -OutFile install.ps1
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+The installer sets up MariaDB (or uses your own MySQL/MariaDB server), the
+configuration in `C:\ProgramData\Phoenix\.env`, an administrator, a
+`Phoenix` Windows service (running as LocalService, restarted on failure)
+and a Windows Firewall rule. For HTTPS you can pick:
+
+- **LetsEncrypt**: Phoenix serves ports 80 and 443 itself and gets and renews
+  a Let's Encrypt certificate (no IIS or nginx needed).
+- **Certificate**: Phoenix serves your own PEM certificate and key, and loads
+  them again when they are renewed (for example by win-acme).
+- **Proxy**: Phoenix listens on `127.0.0.1` behind IIS, Caddy or nginx.
+- **None**: plain http on a port of your choice.
+
+Every question has a parameter for unattended installs (see
+`Get-Help .\install.ps1 -Full`), for example:
+
+```powershell
+.\install.ps1 -Domain panel.example.com -Https LetsEncrypt -LetsEncryptEmail you@example.com
+```
+
+Run it again to update; `-Uninstall` removes the service and binary but keeps
+the database and `C:\ProgramData\Phoenix`. Until the first release with
+Windows builds is published, build `phoenix.exe` (`make web` then
+`GOOS=windows go build -o phoenix.exe ./cmd/phoenix`) and pass
+`-BinaryPath .\phoenix.exe`.
+
+The service can also be managed with the binary itself:
+`phoenix -env C:\ProgramData\Phoenix\.env service:install`, plus
+`service:start`, `service:stop`, `service:status` and `service:uninstall`.
+
+### Built-in HTTPS
+
+On any system Phoenix can serve HTTPS without a reverse proxy. Set these in
+the `.env` file:
+
+| Key | Meaning |
+| --- | --- |
+| `PHOENIX_TLS_ACME=true` | get a Let's Encrypt certificate for the host in `APP_URL` |
+| `PHOENIX_ACME_EMAIL` | contact address for Let's Encrypt |
+| `PHOENIX_ACME_CACHE` | folder for certificates (default `certs` next to `.env`) |
+| `PHOENIX_TLS_CERT`, `PHOENIX_TLS_KEY` | or: your own PEM certificate and key |
+| `PHOENIX_HTTP_LISTEN` | e.g. `:80`: redirects to HTTPS and answers Let's Encrypt checks |
+
+With these set, `PHOENIX_LISTEN` is usually `:443`.
+
 ### Command line
 
 Pterodactyl's Artisan commands have Phoenix equivalents (the `p:` prefix

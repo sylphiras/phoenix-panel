@@ -31,8 +31,12 @@ jobs:
             GOOS=linux GOARCH=$arch make backend
             mv bin/phoenix dist/phoenix-linux-$arch
           done
-          cp install.sh dist/
-          cd dist && sha256sum phoenix-linux-* install.sh > checksums.txt
+          for arch in amd64 arm64; do
+            GOOS=windows GOARCH=$arch make backend
+            mv bin/phoenix dist/phoenix-windows-$arch.exe
+          done
+          cp install.sh install.ps1 dist/
+          cd dist && sha256sum phoenix-linux-* phoenix-windows-* install.sh install.ps1 > checksums.txt
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:

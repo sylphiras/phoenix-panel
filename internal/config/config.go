@@ -7,11 +7,13 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -37,6 +39,9 @@ type Config struct {
 
 	// Listen is the address the HTTP server binds to.
 	Listen string
+	// TLS serves Listen over HTTPS when set. It lets Phoenix run without a
+	// reverse proxy, which is the simplest setup on Windows.
+	TLS TLSConfig
 
 	// Env is APP_ENV. Outside "production" TLS certificates of Wings are not
 	// verified, as in Pterodactyl.
@@ -89,6 +94,29 @@ type Config struct {
 	HideAdminActivity bool
 }
 
+// TLSConfig holds the built-in HTTPS settings.
+type TLSConfig struct {
+	// CertFile and KeyFile are PHOENIX_TLS_CERT and PHOENIX_TLS_KEY: a PEM
+	// certificate (with its chain) and private key.
+	CertFile, KeyFile string
+	// ACME is PHOENIX_TLS_ACME: get and renew a Let's Encrypt certificate
+	// for the host of APP_URL automatically.
+	ACME bool
+	// ACMEEmail is PHOENIX_ACME_EMAIL, the contact address for Let's Encrypt.
+	ACMEEmail string
+	// ACMECacheDir is PHOENIX_ACME_CACHE, where certificates are stored.
+	ACMECacheDir string
+	// ACMEDirectory is PHOENIX_ACME_DIRECTORY, the ACME server URL (empty
+	// for Let's Encrypt production).
+	ACMEDirectory string
+	// RedirectListen is PHOENIX_HTTP_LISTEN: an address that serves ACME
+	// HTTP-01 challenges and redirects everything else to HTTPS, e.g. ":80".
+	RedirectListen string
+}
+
+// Enabled reports whether Phoenix serves HTTPS itself.
+func (t TLSConfig) Enabled() bool { return t.ACME || t.CertFile != "" }
+
 // DBConfig holds MySQL/MariaDB connection settings.
 type DBConfig struct {
 	Host     string
@@ -105,7 +133,7 @@ type DBConfig struct {
 // process environment. Real environment variables win over the file.
 func Load(envFile string) (*Config, error) {
 	if envFile != "" {
-		if err := godotenv.Load(envFile); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := loadEnvFile(envFile); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, fmt.Errorf("reading %s: %w", envFile, err)
 		}
 	}
@@ -140,6 +168,29 @@ func Load(envFile string) (*Config, error) {
 		BackupDriver:               get("APP_BACKUP_DRIVER", "wings"),
 	}
 	cfg.DB.Timezone = cfg.Timezone
+	cfg.TLS = TLSConfig{
+		CertFile:       os.Getenv("PHOENIX_TLS_CERT"),
+		KeyFile:        os.Getenv("PHOENIX_TLS_KEY"),
+		ACME:           envBool("PHOENIX_TLS_ACME", false),
+		ACMEEmail:      os.Getenv("PHOENIX_ACME_EMAIL"),
+		ACMECacheDir:   os.Getenv("PHOENIX_ACME_CACHE"),
+		ACMEDirectory:  os.Getenv("PHOENIX_ACME_DIRECTORY"),
+		RedirectListen: os.Getenv("PHOENIX_HTTP_LISTEN"),
+	}
+	if cfg.TLS.ACME && cfg.TLS.ACMECacheDir == "" {
+		// Next to the .env file, which the service can always read.
+		dir := "."
+		if envFile != "" {
+			dir = filepath.Dir(envFile)
+		}
+		cfg.TLS.ACMECacheDir = filepath.Join(dir, "certs")
+	}
+	if (cfg.TLS.CertFile == "") != (cfg.TLS.KeyFile == "") {
+		return nil, errors.New("PHOENIX_TLS_CERT and PHOENIX_TLS_KEY must be set together")
+	}
+	if cfg.TLS.ACME && cfg.TLS.CertFile != "" {
+		return nil, errors.New("set either PHOENIX_TLS_ACME or PHOENIX_TLS_CERT/PHOENIX_TLS_KEY, not both")
+	}
 	cfg.SessionCookie = get("SESSION_COOKIE", slug(get("APP_NAME", "pterodactyl"))+"_session")
 	cfg.SessionLifetime = time.Duration(envInt("SESSION_LIFETIME", 720)) * time.Minute
 	cfg.SessionSecure = envBool("SESSION_SECURE_COOKIE", strings.HasPrefix(cfg.AppURL, "https://"))
@@ -183,6 +234,30 @@ func Load(envFile string) (*Config, error) {
 		return nil, fmt.Errorf("APP_URL is not a valid URL: %w", err)
 	}
 	return cfg, nil
+}
+
+// loadEnvFile sets the variables of a .env file that are not already in the
+// environment, like godotenv.Load. It also accepts files saved by Windows
+// editors: a UTF-8 byte order mark and CRLF line endings are ignored.
+func loadEnvFile(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
+	b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
+	vars, err := godotenv.UnmarshalBytes(b)
+	if err != nil {
+		return err
+	}
+	for k, v := range vars {
+		if _, ok := os.LookupEnv(k); !ok {
+			if err := os.Setenv(k, v); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // DSN builds a go-sql-driver/mysql connection string. multiStatements is only

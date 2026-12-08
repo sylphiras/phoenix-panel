@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, windows]
   pull_request:
 
 permissions:
@@ -68,3 +68,54 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Build
         run: CGO_ENABLED=0 go build -trimpath -o bin/phoenix ./cmd/phoenix && ./bin/phoenix version
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    needs: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: internal/webui/dist
+      - name: Check the installer script parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | Format-List; exit 1 }
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - name: Build
+        shell: bash
+        run: CGO_ENABLED=0 go build -trimpath -o bin/phoenix.exe ./cmd/phoenix && ./bin/phoenix.exe version
+      # A full unattended install: MariaDB, database, admin, Windows service.
+      - name: Install with install.ps1
+        shell: powershell
+        run: |
+          .\install.ps1 -Yes -BinaryPath bin\phoenix.exe -Domain localhost -Https None -Port 8080 `
+            -InstallDatabase -AdminEmail admin@example.com -AdminUsername admin -AdminPassword 'Secret123' -Timezone Europe/Berlin
+      - name: Check the service
+        shell: powershell
+        run: |
+          Get-Service Phoenix
+          $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/phoenix/health
+          $r.Content
+          & "$env:ProgramFiles\Phoenix\phoenix.exe" service:status
+          Restart-Service Phoenix
+          Start-Sleep 3
+          (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/phoenix/health).StatusCode
+      - name: Update in place with install.ps1
+        shell: powershell
+        run: |
+          .\install.ps1 -Yes -BinaryPath bin\phoenix.exe
+          Start-Sleep 3
+          (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/phoenix/health).StatusCode
+      - name: Show the log
+        if: always()
+        shell: powershell
+        run: Get-Content "$env:ProgramData\Phoenix\logs\phoenix.log" -ErrorAction SilentlyContinue
