@@ -33,7 +33,7 @@ export function Dashboard() {
               placeholder={t('search')}
               value={search}
               onChange={(e) => (setSearch(e.target.value), setPage(1))}
-              className="max-w-xs"
+              className="sm:max-w-xs"
             />
           </>
         }

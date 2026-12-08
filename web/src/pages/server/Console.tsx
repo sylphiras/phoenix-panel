@@ -148,11 +148,12 @@ export function Console() {
     <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
             <Badge tone={stateTone(state)}>{t(`state.${state as 'running'}`, { defaultValue: state })}</Badge>
             {!c.connected && !blocked && <span className="text-xs text-zinc-500">{t('console.connecting')}</span>}
           </div>
-          <div className="flex flex-wrap gap-2">
+          {/* Phones get a row of full-width power buttons. */}
+          <div className="flex flex-wrap gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:[&>button]:min-h-11">
             {can('control.start') || can('control.stop') || can('control.restart') ? (
               <>
                 <Button size="sm" variant="primary" disabled={!c.connected || state !== 'offline' || !can('control.start')} onClick={() => power('start')}>
@@ -175,8 +176,21 @@ export function Console() {
           </div>
         </div>
         {c.error && <p className="text-xs text-rose-400">{c.error}</p>}
+        {/* A compact resource strip above the console on phones; larger screens show the side cards. */}
+        <dl className="grid grid-cols-3 gap-2 text-xs lg:hidden">
+          {[
+            [t('stats.cpu'), s ? `${s.cpu_absolute.toFixed(1)}%` : '–'],
+            [t('stats.memory'), s ? bytes(s.memory_bytes) : '–'],
+            [t('stats.disk'), s ? bytes(s.disk_bytes) : '–'],
+          ].map(([label, value]) => (
+            <div key={label} className="glass rounded-xl px-3 py-2">
+              <dt className="text-zinc-500">{label}</dt>
+              <dd className="mt-0.5 truncate text-sm text-zinc-100 tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-ink-950">
-          <div ref={out} className="h-[28rem] overflow-y-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-zinc-300">
+          <div ref={out} className="h-[45dvh] min-h-64 overflow-y-auto overscroll-contain p-3 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-zinc-300 sm:p-4 sm:text-xs md:h-[28rem]">
             {blocked ? (
               <p className="text-zinc-500">{t('console.unavailable')}</p>
             ) : c.lines.length === 0 ? (
@@ -186,7 +200,7 @@ export function Console() {
             )}
           </div>
           {can('control.console') && (
-            <form onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] px-4 py-2">
+            <form onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] px-3 py-2 sm:px-4">
               <span className="font-mono text-ember-500">$</span>
               <input
                 value={command}
@@ -206,14 +220,21 @@ export function Console() {
                 }}
                 disabled={!c.connected || state === 'offline'}
                 placeholder={t('console.placeholder')}
-                className="flex-1 bg-transparent py-1.5 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-600 disabled:opacity-50"
+                enterKeyHint="send"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 bg-transparent py-1.5 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-600 disabled:opacity-50 max-md:py-2.5 max-md:text-base"
               />
+              <Button type="submit" size="sm" variant="primary" disabled={!c.connected || state === 'offline' || !command.trim()} className="md:hidden">
+                {t('console.send')}
+              </Button>
             </form>
           )}
         </div>
       </div>
       <div className="space-y-4">
-        <Card title={t('console.details')}>
+        <Card title={t('console.details')} collapsible collapsedOnMobile>
           <dl className="space-y-3 text-sm">
             <div>
               <dt className="text-xs text-zinc-500">{t('console.address')}</dt>
@@ -231,7 +252,7 @@ export function Console() {
             </div>
           </dl>
         </Card>
-        <Card title={t('console.resources')}>
+        <Card title={t('console.resources')} collapsible collapsedOnMobile>
           <div className="space-y-4">
             <Meter
               label={`${t('stats.cpu')} ${s ? `${s.cpu_absolute.toFixed(1)}%` : ''}`}

@@ -47,7 +47,8 @@
     "address": "Address",
     "uptime": "Uptime",
     "network": "Network",
-    "resources": "Resources"
+    "resources": "Resources",
+    "send": "Send"
   },
   "files": {
     "newFolder": "New folder",
