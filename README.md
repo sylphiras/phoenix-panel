@@ -13,6 +13,54 @@ you already run.
 | ![Console](docs/screenshots/console.png) | ![Files](docs/screenshots/files.png) | ![Schedules](docs/screenshots/schedules.png) |
 | **Account** | **Admin: server** | **Admin: node** |
 | ![Account](docs/screenshots/account.png) | ![Admin server](docs/screenshots/admin-server.png) | ![Admin node](docs/screenshots/admin-node.png) |
+| **Admin: egg editor** | **Admin: settings** | **Admin: mounts** |
+| ![Egg editor](docs/screenshots/admin-egg.png) | ![Settings](docs/screenshots/admin-settings.png) | ![Mounts](docs/screenshots/admin-mounts.png) |
+
+## Install
+
+On a Debian, Ubuntu or RHEL-compatible server, as root:
+
+```bash
+curl -sSL https://raw.githubusercontent.com/sylphiras/phoenix-panel/main/install.sh | bash
+```
+
+The installer asks a few questions and sets up everything: MariaDB (or your
+own database), the configuration in `/etc/phoenix/.env`, an administrator, a
+`phoenix` systemd service, and optionally nginx with a Let's Encrypt
+certificate. Every question has a flag for unattended installs
+(`install.sh --help`).
+
+**Coming from Pterodactyl?** Run the same command on the panel's server. The
+installer finds `/var/www/pterodactyl/.env` and offers to reuse it: Phoenix
+uses the same database, so users, servers, nodes and API keys keep working
+and Wings needs no changes. Phoenix does not change Pterodactyl's data, so
+you can switch back.
+
+To update, run the installer again. `install.sh --uninstall` removes the
+service and binary but keeps your database and configuration.
+
+Until the first release is published, add `--from-source` (needs Go and
+Node.js 22).
+
+### Command line
+
+Pterodactyl's Artisan commands have Phoenix equivalents (the `p:` prefix
+works too):
+
+```bash
+phoenix -env /etc/phoenix/.env user:make            # create a user
+phoenix -env /etc/phoenix/.env user:disable2fa      # turn off 2FA for a user
+phoenix -env /etc/phoenix/.env environment:setup    # URL, timezone, listen address
+phoenix -env /etc/phoenix/.env environment:database # MySQL connection
+phoenix -env /etc/phoenix/.env environment:mail     # SMTP
+phoenix -env /etc/phoenix/.env node:configuration 1 # Wings config.yml for a node
+phoenix help                                        # everything else
+```
+
+Housekeeping that Pterodactyl runs from cron (marking stuck backups as
+failed after `BACKUP_PRUNE_AGE` minutes, deleting activity older than
+`APP_ACTIVITY_PRUNE_DAYS` days) runs inside Phoenix, so no cron job or queue
+worker is needed.
 
 ## Goals
 
@@ -37,8 +85,13 @@ you already run.
    users, locations, nodes, allocations, nests and eggs (import/export), servers,
    the Application API (`/api/application`), the Client API (`/api/client`),
    and the Wings protocol (`/api/remote`, JWT websockets).
-3. **New UI and features.**
+3. **New UI and features**: the full client and admin UI, including panel
+   settings, database hosts, mounts, the egg editor, server transfers and
+   application API keys.
 4. **Installer and migration** from an existing Pterodactyl panel.
+
+Steps 1 to 4 are in place. Next: testing against real Wings nodes and the
+first tagged release.
 
 ## Stack
 
@@ -120,7 +173,9 @@ flip the layout.
 ## Project layout
 
 ```
-cmd/phoenix/            entry point: serve, migrate, version
+cmd/phoenix/            entry point: serve, migrate and the management commands
+internal/admin/         admin-only endpoints (settings, database hosts, mounts, eggs)
+internal/maintenance/   backup and activity pruning
 internal/config/        .env loading (Pterodactyl-compatible keys)
 internal/crypto/laravel Laravel APP_KEY encrypter
 internal/database/      connection and migrator, migrations/*.sql
