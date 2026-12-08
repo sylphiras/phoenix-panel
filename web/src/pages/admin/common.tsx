@@ -4,6 +4,8 @@ import { Loading, PageHeader, Tabs } from '../../components/ui'
 import { useUser } from '../../lib/user'
 
 export const A = '/api/application'
+/** Phoenix's own admin endpoints (settings, database hosts, mounts, eggs, API keys). */
+export const P = '/api/phoenix/admin'
 
 export function AdminLayout() {
   const { t } = useTranslation('admin')
@@ -21,6 +23,10 @@ export function AdminLayout() {
           { to: '/admin/nodes', label: t('tabs.nodes') },
           { to: '/admin/locations', label: t('tabs.locations') },
           { to: '/admin/nests', label: t('tabs.nests') },
+          { to: '/admin/databases', label: t('tabs.databases') },
+          { to: '/admin/mounts', label: t('tabs.mounts') },
+          { to: '/admin/api', label: t('tabs.api') },
+          { to: '/admin/settings', label: t('tabs.settings') },
         ]}
       />
       <Outlet />
@@ -114,4 +120,72 @@ export interface Nest {
   author: string
   name: string
   description: string | null
+}
+
+/** Phoenix admin endpoints wrap results in { data }. */
+export interface Data<T> {
+  data: T
+}
+
+export interface DatabaseHost {
+  id: number
+  name: string
+  host: string
+  port: number
+  username: string
+  max_databases: number | null
+  node: number | null
+  node_name: string | null
+  databases_count: number
+}
+
+export interface Mount {
+  id: number
+  uuid: string
+  name: string
+  description: string | null
+  source: string
+  target: string
+  read_only: boolean
+  user_mountable: boolean
+  eggs_count?: number
+  nodes_count?: number
+  servers_count?: number
+}
+
+export interface EggVariable {
+  id: number
+  egg_id: number
+  name: string
+  description: string
+  env_variable: string
+  default_value: string
+  user_viewable: boolean
+  user_editable: boolean
+  rules: string | null
+}
+
+/** An eggs row as /api/phoenix/admin/eggs/{id} returns it. */
+export interface EggRow {
+  id: number
+  uuid: string
+  nest: number
+  author: string
+  name: string
+  description: string | null
+  features: string[] | null
+  file_denylist: string[] | null
+  update_url: string | null
+  config_files: string | null
+  config_startup: string | null
+  config_logs: string | null
+  config_stop: string | null
+  config_from: number | null
+  startup: string | null
+  script_container: string
+  copy_script_from: number | null
+  script_entry: string
+  script_is_privileged: boolean
+  script_install: string | null
+  force_outgoing_ip: boolean
 }

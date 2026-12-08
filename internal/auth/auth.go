@@ -304,10 +304,12 @@ func (p *Principal) CanRequest(resource string, action int) bool {
 }
 
 // CanInclude mirrors BaseTransformer::authorize, used for ?include=.
-// Note that, as in Pterodactyl, session requests may not include relations.
+// Pterodactyl refuses every include for session requests; Phoenix lets a
+// root admin's session include relations, because its admin pages use the
+// Application API with the session. API keys behave exactly as upstream.
 func (p *Principal) CanInclude(resource string) bool {
 	if p.Key == nil {
-		return false
+		return p.User != nil && p.User.RootAdmin
 	}
 	switch p.Key.KeyType {
 	case models.APIKeyTypeAccount:

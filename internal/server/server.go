@@ -72,6 +72,9 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	}
 	s.enc = enc
 	users.AppKey = cfg.AppKey
+	if langs := webui.Languages(); len(langs) > 0 {
+		users.Languages = langs
+	}
 	s.settings = settings.New(db)
 	s.wings = &wings.Client{Enc: enc, InsecureTLS: cfg.Env != "production"}
 	s.activity = &activity.Logger{DB: db}

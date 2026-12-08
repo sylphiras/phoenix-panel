@@ -37,7 +37,9 @@
     "delete": "Delete",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {{page}} of {{pages}}"
+    "pageOf": "Page {{page}} of {{pages}}",
+    "yes": "Yes",
+    "no": "No"
   },
   "activity": {
     "empty": "No activity yet",

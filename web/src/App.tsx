@@ -22,6 +22,12 @@ const AdminNodeView = lazy(() => import('./pages/admin/Nodes').then((m) => ({ de
 const AdminOverview = lazy(() => import('./pages/admin/Overview').then((m) => ({ default: m.AdminOverview })))
 const AdminServers = lazy(() => import('./pages/admin/Servers').then((m) => ({ default: m.AdminServers })))
 const AdminServerView = lazy(() => import('./pages/admin/Servers').then((m) => ({ default: m.AdminServerView })))
+const AdminApiKeys = lazy(() => import('./pages/admin/ApiKeys').then((m) => ({ default: m.AdminApiKeys })))
+const AdminDatabases = lazy(() => import('./pages/admin/Databases').then((m) => ({ default: m.AdminDatabases })))
+const AdminEggView = lazy(() => import('./pages/admin/Eggs').then((m) => ({ default: m.AdminEggView })))
+const AdminMounts = lazy(() => import('./pages/admin/Mounts').then((m) => ({ default: m.AdminMounts })))
+const AdminMountView = lazy(() => import('./pages/admin/Mounts').then((m) => ({ default: m.AdminMountView })))
+const AdminSettings = lazy(() => import('./pages/admin/Settings').then((m) => ({ default: m.AdminSettings })))
 const AdminUsers = lazy(() => import('./pages/admin/Users').then((m) => ({ default: m.AdminUsers })))
 const Activity = lazy(() => import('./pages/server/Activity').then((m) => ({ default: m.Activity })))
 const Backups = lazy(() => import('./pages/server/Backups').then((m) => ({ default: m.Backups })))
@@ -84,6 +90,12 @@ const router = createBrowserRouter([
           { path: 'nodes/:nodeId', element: <AdminNodeView /> },
           { path: 'locations', element: <AdminLocations /> },
           { path: 'nests', element: <AdminNests /> },
+          { path: 'eggs/:eggId', element: <AdminEggView /> },
+          { path: 'databases', element: <AdminDatabases /> },
+          { path: 'mounts', element: <AdminMounts /> },
+          { path: 'mounts/:mountId', element: <AdminMountView /> },
+          { path: 'api', element: <AdminApiKeys /> },
+          { path: 'settings', element: <AdminSettings /> },
         ],
       },
       { path: '*', element: <NotFound /> },

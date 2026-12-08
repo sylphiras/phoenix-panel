@@ -4,6 +4,7 @@ package webui
 
 import (
 	"embed"
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"path"
@@ -57,4 +58,18 @@ func IsFile(p string) bool {
 	}
 	st, err := fs.Stat(dist, name)
 	return err == nil && !st.IsDir()
+}
+
+// Languages returns the language codes the built frontend has translations
+// for (dist/languages.json, written by the Vite build), or nil.
+func Languages() []string {
+	b, err := files.ReadFile("dist/languages.json")
+	if err != nil {
+		return nil
+	}
+	var codes []string
+	if json.Unmarshal(b, &codes) != nil {
+		return nil
+	}
+	return codes
 }

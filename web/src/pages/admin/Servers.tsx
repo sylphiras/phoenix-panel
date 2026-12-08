@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Badge, Button, Card, ConfirmButton, Copyable, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, SuccessText, Table, Td, Textarea, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { mib } from '../../lib/format'
-import { A, num, type AdminServer, type Egg, type Nest, type Node, type User } from './common'
+import { A, P, num, type AdminServer, type Egg, type Nest, type Node, type User } from './common'
+import { DatabasesCard, MountsCard, NetworkCard, StartupCard, TransferCard } from './ServerExtras'
 
 function statusBadge(s: AdminServer, t: (k: 'servers.suspended' | 'servers.installing' | 'servers.installFailed' | 'servers.active') => string) {
   if (s.suspended) return <Badge tone="red">{t('servers.suspended')}</Badge>
@@ -308,6 +309,15 @@ export function AdminServerView() {
         <DetailsForm server={s} onSave={(body) => run(t('servers.savedDetails'), () => api.patch(`${url}/details`, body))} busy={a.busy} />
         <BuildForm server={s} onSave={(body) => run(t('servers.savedBuild'), () => api.patch(`${url}/build`, body))} busy={a.busy} />
       </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <StartupCard server={s} onSaved={q.reload} />
+        <div className="space-y-6">
+          <NetworkCard server={s} onSaved={q.reload} />
+          <MountsCard server={s} />
+        </div>
+      </div>
+      <DatabasesCard server={s} />
+      <TransferCard server={s} onSaved={q.reload} />
       <Card title={t('servers.manage')}>
         <div className="flex flex-wrap gap-3">
           <ConfirmButton
@@ -330,6 +340,16 @@ export function AdminServerView() {
               title={t('servers.suspend')}
               body={t('servers.suspendBody')}
               onConfirm={() => run(t('servers.suspendedDone'), () => api.post(`${url}/suspend`))}
+            />
+          )}
+          {s.status !== 'install_failed' && (
+            <ConfirmButton
+              size="md"
+              variant="secondary"
+              label={t('servers.toggleInstall')}
+              title={t('servers.toggleInstall')}
+              body={t('servers.toggleInstallBody')}
+              onConfirm={() => run(t('servers.installToggled'), () => api.post(`${P}/servers/${s.id}/toggle-install`))}
             />
           )}
           <ConfirmButton

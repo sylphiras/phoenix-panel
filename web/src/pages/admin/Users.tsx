@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Table, Td, Toggle } from '../../components/ui'
+import { nativeName, supportedLanguages } from '../../i18n'
+import { Badge, Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Pager, Select, Table, Td, Toggle } from '../../components/ui'
 import { api, qs, useAction, useQuery, type List } from '../../lib/api'
 import { dateTime } from '../../lib/format'
 import { A, type User } from './common'
@@ -108,6 +109,15 @@ function UserModal({ user, onClose, onSaved }: { user?: User; onClose: () => voi
         </div>
         <Field label={t('users.password')} hint={user ? t('users.passwordKeep') : t('users.passwordEmail')}>
           <Input type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
+        </Field>
+        <Field label={t('users.language')}>
+          <Select value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}>
+            {supportedLanguages.map((l) => (
+              <option key={l} value={l}>
+                {nativeName(l)}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Toggle checked={form.root_admin} onChange={(v) => setForm({ ...form, root_admin: v })} label={t('users.rootAdmin')} />
         <ErrorText>{a.error}</ErrorText>
