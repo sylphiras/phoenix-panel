@@ -1,0 +1,193 @@
+[
+ {
+  "scenario": "manage allocations",
+  "before_sql": [
+   "DELETE FROM allocations WHERE node_id = (SELECT node_id FROM servers WHERE id = 14) AND port > 27010",
+   "UPDATE allocations SET server_id = NULL, notes = NULL WHERE id BETWEEN 55 AND 63",
+   "UPDATE allocations SET server_id = 14, notes = NULL WHERE id IN (53, 54)",
+   "UPDATE servers SET allocation_id = 53, allocation_limit = 4 WHERE id = 14"
+  ],
+  "steps": [
+   {
+    "name": "list",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/network/allocations"
+   },
+   {
+    "name": "list as subuser denied",
+    "as": "sub",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/network/allocations"
+   },
+   {
+    "name": "update notes",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/54",
+    "body": {
+     "notes": "hello"
+    }
+   },
+   {
+    "name": "update notes unchanged",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/54",
+    "body": {
+     "notes": "hello"
+    }
+   },
+   {
+    "name": "update notes missing",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/54",
+    "body": {}
+   },
+   {
+    "name": "update notes invalid",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/54",
+    "body": {
+     "notes": [
+      "x"
+     ]
+    }
+   },
+   {
+    "name": "update notes cleared",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/54",
+    "body": {
+     "notes": ""
+    }
+   },
+   {
+    "name": "update other server's allocation",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/55",
+    "body": {
+     "notes": "x"
+    }
+   },
+   {
+    "name": "update missing allocation",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/999999",
+    "body": {
+     "notes": "x"
+    }
+   },
+   {
+    "name": "update other server allocation as other user",
+    "as": "other",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/55",
+    "body": {
+     "notes": "x"
+    }
+   },
+   {
+    "name": "set primary",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/54/primary"
+   },
+   {
+    "name": "delete primary",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/54"
+   },
+   {
+    "name": "set primary back",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/53/primary"
+   },
+   {
+    "name": "store",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations",
+    "capture": {
+     "id": "attributes.id"
+    },
+    "normalize": [
+     "id",
+     "port"
+    ]
+   },
+   {
+    "name": "store second",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations",
+    "normalize": [
+     "id",
+     "port"
+    ]
+   },
+   {
+    "name": "store throttled",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations"
+   },
+   {
+    "name": "delete",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/{id}"
+   },
+   {
+    "name": "activity",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity?per_page=8",
+    "normalize": [
+     "timestamp",
+     "ip",
+     "pagination",
+     "allocation"
+    ]
+   }
+  ]
+ },
+ {
+  "scenario": "allocation limits",
+  "sleep": 61,
+  "before_sql": [
+   "DELETE FROM allocations WHERE node_id = (SELECT node_id FROM servers WHERE id = 14) AND port > 27010",
+   "UPDATE allocations SET server_id = 14, notes = NULL WHERE id BETWEEN 53 AND 63",
+   "UPDATE servers SET allocation_id = 53, allocation_limit = 20 WHERE id = 14"
+  ],
+  "steps": [
+   {
+    "name": "store with no space",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations"
+   },
+   {
+    "name": "store with no limit",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/network/allocations",
+    "sql": [
+     "UPDATE servers SET allocation_limit = NULL WHERE id = 14"
+    ]
+   },
+   {
+    "name": "delete with no limit",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/60"
+   },
+   {
+    "name": "delete with zero limit",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/network/allocations/60",
+    "sql": [
+     "UPDATE servers SET allocation_limit = 0 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "cleanup",
+    "compare": false,
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "sql": [
+     "UPDATE allocations SET server_id = NULL, notes = NULL WHERE id BETWEEN 55 AND 63",
+     "UPDATE servers SET allocation_limit = 4 WHERE id = 14"
+    ]
+   }
+  ]
+ }
+]

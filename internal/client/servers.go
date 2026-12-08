@@ -158,7 +158,9 @@ func (h *Handler) serverAccess(routes chi.Routes) func(http.Handler) http.Handle
 
 // bindResources resolves the other route parameters of the matched route
 // in order, as Laravel's route model binding does before any route
-// middleware runs.
+// middleware runs. The client routes use scopeBindings(), so implicitly
+// bound models are looked up through their parent (server->allocations(),
+// schedule->tasks()); {database} and {user} have explicit binders.
 func (h *Handler) bindResources(ctx context.Context, r *http.Request, routes chi.Routes, sc *serverCtx) error {
 	rctx := chi.RouteContext(ctx)
 	if rctx == nil || routes == nil {
@@ -197,22 +199,25 @@ func (h *Handler) bindResources(ctx context.Context, r *http.Request, routes chi
 			}
 		case "schedule":
 			sc.Schedule = &models.Schedule{}
-			if err := one(sc.Schedule, "SELECT * FROM schedules WHERE id = ? LIMIT 1", val); err != nil {
+			if err := one(sc.Schedule, "SELECT * FROM schedules WHERE server_id = ? AND id = ? LIMIT 1", sc.Server.ID, val); err != nil {
 				return err
 			}
 		case "task":
 			sc.Task = &models.Task{}
-			if err := one(sc.Task, "SELECT * FROM tasks WHERE id = ? LIMIT 1", val); err != nil {
+			if sc.Schedule == nil {
+				return api.ErrNotFound
+			}
+			if err := one(sc.Task, "SELECT * FROM tasks WHERE schedule_id = ? AND id = ? LIMIT 1", sc.Schedule.ID, val); err != nil {
 				return err
 			}
 		case "backup":
 			sc.Backup = &models.Backup{}
-			if err := one(sc.Backup, "SELECT * FROM backups WHERE uuid = ? AND deleted_at IS NULL LIMIT 1", val); err != nil {
+			if err := one(sc.Backup, "SELECT * FROM backups WHERE server_id = ? AND uuid = ? AND deleted_at IS NULL LIMIT 1", sc.Server.ID, val); err != nil {
 				return err
 			}
 		case "allocation":
 			sc.Allocation = &models.Allocation{}
-			if err := one(sc.Allocation, "SELECT * FROM allocations WHERE id = ? LIMIT 1", val); err != nil {
+			if err := one(sc.Allocation, "SELECT * FROM allocations WHERE server_id = ? AND id = ? LIMIT 1", sc.Server.ID, val); err != nil {
 				return err
 			}
 		case "user":

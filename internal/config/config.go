@@ -42,6 +42,10 @@ type Config struct {
 	// Feature flags from Pterodactyl's config/pterodactyl.php.
 	ClientDatabasesEnabled     bool
 	ClientDatabasesAllowRandom bool
+	// Client allocation settings (PTERODACTYL_CLIENT_ALLOCATIONS_*).
+	ClientAllocationsEnabled    bool
+	ClientAllocationsRangeStart string
+	ClientAllocationsRangeEnd   string
 	// Hashids settings (HASHIDS_SALT, HASHIDS_LENGTH, HASHIDS_ALPHABET).
 	HashidsSalt          string
 	HashidsLength        int
@@ -129,6 +133,9 @@ func Load(envFile string) (*Config, error) {
 	cfg.TwoFactorWindow = int64(envInt("APP_2FA_WINDOW", 4))
 	cfg.NewServerIdentifiers = envBool("PTERODACTYL_USE_SERVER_IDENTIFIERS", false)
 	cfg.HideAdminActivity = envBool("APP_ACTIVITY_HIDE_ADMIN", false)
+	cfg.ClientAllocationsEnabled = envBool("PTERODACTYL_CLIENT_ALLOCATIONS_ENABLED", false)
+	cfg.ClientAllocationsRangeStart = os.Getenv("PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_START")
+	cfg.ClientAllocationsRangeEnd = os.Getenv("PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_END")
 	cfg.HashidsSalt = os.Getenv("HASHIDS_SALT")
 	cfg.HashidsLength = envInt("HASHIDS_LENGTH", 8)
 	cfg.HashidsAlphabet = os.Getenv("HASHIDS_ALPHABET")

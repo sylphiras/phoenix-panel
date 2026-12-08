@@ -106,6 +106,14 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Post("/command", h.w(h.command))
 	r.Post("/power", h.w(h.power))
 
+	r.Route("/network/allocations", func(r chi.Router) {
+		r.Get("/", h.w(h.listAllocations))
+		r.With(resourceLimit("allocation", 2, time.Minute)).Post("/", h.w(h.storeAllocation))
+		r.Post("/{allocation}", h.w(h.updateAllocation))
+		r.Post("/{allocation}/primary", h.w(h.setPrimaryAllocation))
+		r.Delete("/{allocation}", h.w(h.deleteAllocation))
+	})
+
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))
 		r.With(resourceLimit("database", 2, time.Minute)).Post("/", h.w(h.storeDatabase))
