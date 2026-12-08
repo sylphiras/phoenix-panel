@@ -114,6 +114,12 @@ func (h *Handler) serverRoutes(r chi.Router) {
 		r.Delete("/{allocation}", h.w(h.deleteAllocation))
 	})
 
+	r.Get("/startup", h.w(h.startup))
+	r.Put("/startup/variable", h.w(h.updateStartupVariable))
+	r.Post("/settings/rename", h.w(h.renameServer))
+	r.Post("/settings/reinstall", h.w(h.reinstallServer))
+	r.Put("/settings/docker-image", h.w(h.setDockerImage))
+
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))
 		r.With(resourceLimit("database", 2, time.Minute)).Post("/", h.w(h.storeDatabase))

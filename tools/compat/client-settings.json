@@ -1,0 +1,53 @@
+[
+ {
+  "scenario": "startup variables",
+  "before_sql": [
+   "UPDATE server_variables SET variable_value = 'latest' WHERE server_id = 14 AND variable_id = 1",
+   "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE server_id = 14 AND variable_id = 2",
+   "UPDATE egg_variables SET user_editable = 1, user_viewable = 1 WHERE id IN (1, 2)"
+  ],
+  "steps": [
+   {"name": "startup", "method": "GET", "path": "/api/client/servers/e4dd7e37/startup"},
+   {"name": "startup as subuser denied", "as": "sub", "method": "GET", "path": "/api/client/servers/e4dd7e37/startup"},
+   {"name": "update invalid", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {}},
+   {"name": "update unknown key", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {"key": "NOPE", "value": "x"}},
+   {"name": "update bad value", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {"key": "BUNGEE_VERSION", "value": "not valid!"}},
+   {"name": "update null value", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {"key": "BUNGEE_VERSION", "value": null}},
+   {"name": "update", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {"key": "BUNGEE_VERSION", "value": "123"}},
+   {"name": "update unchanged", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {"key": "BUNGEE_VERSION", "value": "123"}},
+   {"name": "update jar", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {"key": "SERVER_JARFILE", "value": "server.jar"}},
+   {"name": "update read-only", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {"key": "BUNGEE_VERSION", "value": "1"}, "sql": ["UPDATE egg_variables SET user_editable = 0 WHERE id = 1"]},
+   {"name": "update hidden", "method": "PUT", "path": "/api/client/servers/e4dd7e37/startup/variable", "body": {"key": "BUNGEE_VERSION", "value": "1"}, "sql": ["UPDATE egg_variables SET user_viewable = 0 WHERE id = 1"]},
+   {"name": "startup with hidden variable", "method": "GET", "path": "/api/client/servers/e4dd7e37/startup"},
+   {"name": "activity", "method": "GET", "path": "/api/client/servers/e4dd7e37/activity?per_page=3", "normalize": ["timestamp", "ip", "pagination"]},
+   {"name": "cleanup", "compare": false, "method": "GET", "path": "/api/client/servers/e4dd7e37", "sql": [
+    "UPDATE egg_variables SET user_editable = 1, user_viewable = 1 WHERE id IN (1, 2)",
+    "UPDATE server_variables SET variable_value = 'latest' WHERE server_id = 14 AND variable_id = 1",
+    "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE server_id = 14 AND variable_id = 2"
+   ]}
+  ]
+ },
+ {
+  "scenario": "server settings",
+  "before_sql": [
+   "UPDATE servers SET name = 'Fixture Server', description = '', image = 'ghcr.io/pterodactyl/yolks:java_17', skip_scripts = 1, status = NULL WHERE id = 14"
+  ],
+  "steps": [
+   {"name": "rename invalid", "method": "POST", "path": "/api/client/servers/e4dd7e37/settings/rename", "body": {"name": "", "description": ["x"]}},
+   {"name": "rename as subuser denied", "as": "sub", "method": "POST", "path": "/api/client/servers/e4dd7e37/settings/rename", "body": {"name": "x"}},
+   {"name": "rename", "method": "POST", "path": "/api/client/servers/e4dd7e37/settings/rename", "body": {"name": "Renamed Fixture"}},
+   {"name": "rename with description", "method": "POST", "path": "/api/client/servers/e4dd7e37/settings/rename", "body": {"name": "Renamed Fixture", "description": "Hello there"}},
+   {"name": "rename with null description", "method": "POST", "path": "/api/client/servers/e4dd7e37/settings/rename", "body": {"name": "Fixture Server", "description": null}},
+   {"name": "view after rename", "method": "GET", "path": "/api/client/servers/e4dd7e37"},
+   {"name": "docker image invalid", "method": "PUT", "path": "/api/client/servers/e4dd7e37/settings/docker-image", "body": {"docker_image": "nope:latest"}},
+   {"name": "docker image missing", "method": "PUT", "path": "/api/client/servers/e4dd7e37/settings/docker-image", "body": {}},
+   {"name": "docker image", "method": "PUT", "path": "/api/client/servers/e4dd7e37/settings/docker-image", "body": {"docker_image": "ghcr.io/pterodactyl/yolks:java_21"}},
+   {"name": "docker image same", "method": "PUT", "path": "/api/client/servers/e4dd7e37/settings/docker-image", "body": {"docker_image": "ghcr.io/pterodactyl/yolks:java_21"}},
+   {"name": "docker image custom set by admin", "method": "PUT", "path": "/api/client/servers/e4dd7e37/settings/docker-image", "body": {"docker_image": "ghcr.io/pterodactyl/yolks:java_21"}, "sql": ["UPDATE servers SET image = 'custom/image:1' WHERE id = 14"]},
+   {"name": "reinstall with skip scripts", "method": "POST", "path": "/api/client/servers/e4dd7e37/settings/reinstall", "sql": ["UPDATE servers SET image = 'ghcr.io/pterodactyl/yolks:java_17' WHERE id = 14"]},
+   {"name": "reinstall", "method": "POST", "path": "/api/client/servers/e4dd7e37/settings/reinstall", "sql": ["UPDATE servers SET skip_scripts = 0 WHERE id = 14"]},
+   {"name": "view while installing", "method": "GET", "path": "/api/client/servers/e4dd7e37/resources"},
+   {"name": "activity", "method": "GET", "path": "/api/client/servers/e4dd7e37/activity?per_page=6", "normalize": ["timestamp", "ip", "pagination"], "sql": ["UPDATE servers SET status = NULL, skip_scripts = 1 WHERE id = 14"]}
+  ]
+ }
+]
