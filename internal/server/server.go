@@ -184,6 +184,10 @@ func (s *Server) Routes() http.Handler {
 				Wings: s.wings, Databases: s.databases, Notify: s.notify,
 			}
 			r.Route("/application", func(r chi.Router) {
+				// Like Pterodactyl's "api" group, the admin pages may use their session.
+				if s.sessions != nil {
+					r.Use(s.statefulSession)
+				}
 				r.Use(s.auth.Middleware, auth.RequireAdmin, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
 				app.Routes(r)
 			})

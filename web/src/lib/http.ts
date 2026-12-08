@@ -53,3 +53,23 @@ export async function ensureSession(): Promise<void> {
     await fetch('/auth/login', { credentials: 'same-origin', headers: { Accept: 'text/html' } })
   }
 }
+
+/** Sends a raw (non-JSON) body or reads a raw response, with the CSRF header. */
+export async function requestRaw(method: string, url: string, body?: BodyInit, contentType = 'text/plain'): Promise<string> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+  if (body !== undefined) headers['Content-Type'] = contentType
+  const xsrf = cookie('XSRF-TOKEN')
+  if (xsrf) headers['X-XSRF-TOKEN'] = xsrf
+  const res = await fetch(url, { method, headers, credentials: 'same-origin', body })
+  const text = await res.text()
+  if (!res.ok) {
+    let errors: ApiErrorObject[] = []
+    try {
+      errors = JSON.parse(text).errors ?? []
+    } catch {
+      // Not JSON.
+    }
+    throw new HttpError(res.status, errors, res.statusText)
+  }
+  return text
+}

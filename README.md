@@ -8,6 +8,12 @@ you already run.
 > **Status: early development.** 
 ![Dashboard](docs/screenshots/dashboard.png)
 
+| Console | Files | Schedules |
+|---|---|---|
+| ![Console](docs/screenshots/console.png) | ![Files](docs/screenshots/files.png) | ![Schedules](docs/screenshots/schedules.png) |
+| **Account** | **Admin: server** | **Admin: node** |
+| ![Account](docs/screenshots/account.png) | ![Admin server](docs/screenshots/admin-server.png) | ![Admin node](docs/screenshots/admin-node.png) |
+
 ## Goals
 
 - **Drop-in compatible.** Uses your existing Pterodactyl MySQL/MariaDB

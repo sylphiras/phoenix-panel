@@ -13,5 +13,7 @@
     "body": "Servers you own or have been invited to will show up here."
   },
   "serverCount_one": "{{count}} server",
-  "serverCount_other": "{{count}} servers"
+  "serverCount_other": "{{count}} servers",
+  "greetingName": "Welcome back, {{name}}",
+  "showAll": "Show everyone's servers"
 }

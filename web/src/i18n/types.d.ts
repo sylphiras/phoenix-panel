@@ -1,8 +1,11 @@
 // Gives t() type-checked keys and autocompletion based on the English files.
 import 'i18next'
+import type account from '../locales/en/account.json'
+import type admin from '../locales/en/admin.json'
 import type auth from '../locales/en/auth.json'
 import type common from '../locales/en/common.json'
 import type dashboard from '../locales/en/dashboard.json'
+import type server from '../locales/en/server.json'
 
 declare module 'i18next' {
   interface CustomTypeOptions {
@@ -11,6 +14,9 @@ declare module 'i18next' {
       common: typeof common
       auth: typeof auth
       dashboard: typeof dashboard
+      server: typeof server
+      account: typeof account
+      admin: typeof admin
     }
   }
 }

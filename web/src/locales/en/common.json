@@ -6,7 +6,8 @@
     "servers": "Servers",
     "account": "Account",
     "admin": "Admin",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "menu": "Menu"
   },
   "language": {
     "label": "Language"
@@ -26,5 +27,20 @@
     "notFoundBody": "The page you were looking for does not exist.",
     "backHome": "Back to dashboard",
     "generic": "Something went wrong. Please try again."
+  },
+  "ui": {
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pages}}"
+  },
+  "activity": {
+    "empty": "No activity yet",
+    "system": "System"
   }
 }

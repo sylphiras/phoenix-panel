@@ -1,0 +1,63 @@
+{
+  "title": "Account",
+  "subtitle": "Manage your sign-in details, keys and security.",
+  "tabs": {
+    "overview": "Overview",
+    "api": "API keys",
+    "ssh": "SSH keys",
+    "activity": "Activity"
+  },
+  "confirmPassword": "Current password",
+  "email": {
+    "title": "Email address",
+    "current": "Your email is {{email}}.",
+    "new": "New email",
+    "submit": "Update email",
+    "done": "Your email address was updated."
+  },
+  "password": {
+    "title": "Password",
+    "current": "Current password",
+    "new": "New password",
+    "hint": "At least 8 characters.",
+    "confirm": "Confirm new password",
+    "submit": "Update password",
+    "done": "Your password was updated."
+  },
+  "twoFactor": {
+    "title": "Two-factor authentication",
+    "on": "On",
+    "off": "Off",
+    "enabledBody": "Your account asks for a code from your authenticator app when you sign in.",
+    "disabledBody": "Add a second step to signing in with an authenticator app.",
+    "enable": "Set up two-factor",
+    "disable": "Turn off two-factor",
+    "scan": "Scan this code with your authenticator app, or enter the key below, then type the 6-digit code it shows.",
+    "code": "Code",
+    "tokens": "Two-factor is on. Save these recovery codes somewhere safe: each one signs you in once if you lose your device."
+  },
+  "api": {
+    "title": "API keys",
+    "create": "Create API key",
+    "description": "Description",
+    "allowedIps": "Allowed IPs",
+    "allowedIpsHint": "Optional. One IP or CIDR range per line; leave empty to allow any.",
+    "empty": "No API keys yet",
+    "lastUsed": "Last used",
+    "never": "Never",
+    "deleteTitle": "Delete API key",
+    "deleteBody": "Delete the key \"{{description}}\"? Anything using it stops working.",
+    "createdTitle": "Your new API key",
+    "createdBody": "Copy it now: it will not be shown again."
+  },
+  "ssh": {
+    "title": "SSH keys",
+    "add": "Add SSH key",
+    "name": "Name",
+    "publicKey": "Public key",
+    "empty": "No SSH keys yet",
+    "added": "Added",
+    "deleteTitle": "Remove SSH key",
+    "deleteBody": "Remove {{name}}? You will no longer be able to use it for SFTP."
+  }
+}

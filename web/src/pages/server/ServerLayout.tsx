@@ -1,0 +1,62 @@
+import { useTranslation } from 'react-i18next'
+import { Link, Outlet, useParams } from 'react-router'
+import { Badge, ErrorText, Loading, Tabs } from '../../components/ui'
+import { useQuery, type Item } from '../../lib/api'
+import type { Server } from '../../lib/types'
+import { ServerContext } from './context'
+
+interface ServerResponse extends Item<Server> {
+  meta: { is_server_owner: boolean; user_permissions: string[] }
+}
+
+export function ServerLayout() {
+  const { t } = useTranslation('server')
+  const { id = '' } = useParams()
+  const base = `/api/client/servers/${id}`
+  const q = useQuery<ServerResponse>(base)
+  if (q.error && !q.data) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-4">
+        <ErrorText>{q.error.message}</ErrorText>
+        <Link to="/" className="text-sm text-ember-400 hover:underline">
+          {t('backToServers')}
+        </Link>
+      </div>
+    )
+  }
+  if (!q.data) return <Loading />
+  const server = q.data.attributes
+  const permissions = q.data.meta.user_permissions
+  const can = (p: string) => permissions.includes('*') || permissions.includes(p)
+  const tabs = [
+    { to: '', label: t('tabs.console'), end: true, show: true },
+    { to: 'files', label: t('tabs.files'), show: can('file.read') || can('file.read-content') },
+    { to: 'databases', label: t('tabs.databases'), show: can('database.read') && server.feature_limits.databases !== 0 },
+    { to: 'schedules', label: t('tabs.schedules'), show: can('schedule.read') },
+    { to: 'users', label: t('tabs.users'), show: can('user.read') },
+    { to: 'backups', label: t('tabs.backups'), show: can('backup.read') && server.feature_limits.backups !== 0 },
+    { to: 'network', label: t('tabs.network'), show: can('allocation.read') },
+    { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
+    { to: 'settings', label: t('tabs.settings'), show: true },
+    { to: 'activity', label: t('tabs.activity'), show: can('activity.read') },
+  ]
+  return (
+    <ServerContext.Provider value={{ server, permissions, isOwner: q.data.meta.is_server_owner, reload: q.reload, base }}>
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <Link to="/" className="text-sm text-zinc-500 hover:text-zinc-300">
+            {t('servers')}
+          </Link>
+          <span className="text-zinc-600">/</span>
+          <h1 className="text-xl font-semibold text-white">{server.name}</h1>
+          {server.is_suspended && <Badge tone="red">{t('status.suspended')}</Badge>}
+          {server.is_installing && <Badge tone="amber">{t('status.installing')}</Badge>}
+          {server.is_transferring && <Badge tone="amber">{t('status.transferring')}</Badge>}
+          {server.is_node_under_maintenance && <Badge tone="amber">{t('status.maintenance')}</Badge>}
+        </div>
+        <Tabs items={tabs.filter((x) => x.show).map((x) => ({ ...x, to: x.to ? `/server/${id}/${x.to}` : `/server/${id}` }))} />
+        <Outlet />
+      </div>
+    </ServerContext.Provider>
+  )
+}
