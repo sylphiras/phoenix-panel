@@ -266,6 +266,14 @@ function Install-Service {
     if ($LASTEXITCODE -ne 0) { Die "the service did not start; see $LogDir\phoenix.log and the Windows Event Log" }
 }
 
+# A configuration left by an uninstall (which keeps $DataDir by default)
+# holds the APP_KEY the database was encrypted with: reinstall on top of it.
+if ($Action -eq "Install" -and -not $Mode -and -not (Test-Path $Exe) -and (Test-Path $EnvFile) -and
+    (Select-String -Path $EnvFile -Pattern '^APP_KEY=.+' -Quiet)) {
+    Info "Found the configuration of an earlier install in ${DataDir}: reinstalling with it"
+    $Action = "Repair"
+}
+
 # ---- Repair ----
 
 if ($Action -eq "Repair") {
@@ -523,10 +531,49 @@ Info "Preparing the database"
 Phx migrate
 
 $generated = $false
+$adminKept = $false
 if ($Mode -eq "Fresh") {
     if (-not $AdminPassword) { $AdminPassword = (RandomPassword 14) + "Aa1"; $generated = $true }
-    Phx user:make --no-interaction --admin yes --email $AdminEmail --username $AdminUsername --name-first Admin --name-last User --password $AdminPassword | Out-Null
-    Ok "Created administrator $AdminUsername"
+    $makeArgs = @("-env", $EnvFile, "user:make", "--no-interaction", "--admin", "yes", "--email", $AdminEmail, "--username", $AdminUsername,
+        "--name-first", "Admin", "--name-last", "User", "--password", $AdminPassword)
+    # Windows PowerShell turns redirected stderr into errors, which "Stop" makes fatal.
+    $ErrorActionPreference = "Continue"
+    $out = (& $Exe @makeArgs 2>&1 | Out-String)
+    $makeExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    $LASTEXITCODE = $makeExit
+    if ($LASTEXITCODE -eq 0) {
+        Ok "Created administrator $AdminUsername"
+    } elseif ($out -notmatch 'already exists') {
+        Write-Host $out
+        Die "could not create the administrator"
+    } else {
+        # Left over from an earlier install whose database was kept.
+        Warn "A user with the e-mail $AdminEmail or username $AdminUsername is already in the database"
+        if (AskYesNo "Give that user the password from this install and make it an administrator" $true) {
+            $ErrorActionPreference = "Continue"
+            $help = (& $Exe help 2>&1 | Out-String)
+            $done = $false
+            if ($help -match 'user:password') {
+                foreach ($ref in @($AdminEmail, $AdminUsername)) {
+                    & $Exe -env $EnvFile user:password --no-interaction --user $ref --password $AdminPassword --admin yes | Out-Null
+                    if ($LASTEXITCODE -eq 0) { $done = $true; break }
+                }
+            } else {
+                # Releases before user:password: replace the user instead.
+                foreach ($ref in @($AdminEmail, $AdminUsername)) { & $Exe -env $EnvFile user:delete --no-interaction --user $ref 2>&1 | Out-Null }
+                & $Exe @makeArgs 2>&1 | Out-Null
+                $done = ($LASTEXITCODE -eq 0)
+            }
+            $ErrorActionPreference = "Stop"
+            if (-not $done) { Die "could not reset $AdminUsername (it may own servers); sign in with it, or run: & '$Exe' -env '$EnvFile' user:password" }
+            Ok "Reset administrator $AdminUsername"
+        } else {
+            $generated = $false
+            $adminKept = $true
+            Ok "Kept the existing user; sign in with its old password"
+        }
+    }
 }
 
 # ---- Firewall ----
@@ -558,6 +605,7 @@ Write-Host "  Panel:    $Url"
 if ($Mode -eq "Fresh") {
     Write-Host "  Login:    $AdminUsername"
     if ($generated) { Write-Host "  Password: $AdminPassword  (shown once, change it after you sign in)" }
+    if ($adminKept) { Write-Host "  Password: the one you used before" }
 } else {
     Write-Host "  Sign in with your Pterodactyl account. Wings needs no changes as long as the panel keeps its address."
 }

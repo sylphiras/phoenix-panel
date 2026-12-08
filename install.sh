@@ -47,6 +47,10 @@ PORT="8080"
 FROM_SOURCE="no"
 ASSUME_YES="no"
 ACTION=""        # install | uninstall | repair
+DISABLE_PTERO="" # yes | no: switch off an existing Pterodactyl panel
+WIPE_DB=""       # yes | no: empty a database left over from an earlier install
+RESET_ADMIN=""   # yes | no: reset an administrator left over from an earlier install
+PTERO_MARKER="/var/lib/phoenix/.pterodactyl-disabled"
 
 # ---- Output helpers ----
 
@@ -114,6 +118,12 @@ Usage: install.sh [options]
   --mode fresh|pterodactyl install on a new database, or reuse an existing
                            Pterodactyl panel's .env and database
   --pterodactyl-env PATH   Pterodactyl .env to reuse (default $PTERO_ENV)
+  --disable-pterodactyl / --keep-pterodactyl-running
+                           keep an existing Pterodactyl panel installed but
+                           switch off its nginx site, queue worker and cron
+                           job so Phoenix takes its place (default: ask)
+  --wipe-db / --keep-db    empty, or keep, a database left over from an
+                           earlier Phoenix install (default: ask, or keep)
   --domain NAME            the panel's domain, e.g. panel.example.com
   --port N                 local port Phoenix listens on (default $PORT)
   --timezone ZONE          e.g. Europe/Berlin (default: the system's)
@@ -142,6 +152,10 @@ while [ $# -gt 0 ]; do
     --from-source) FROM_SOURCE=yes ;;
     --mode) MODE=$2; shift ;;
     --pterodactyl-env) PTERO_ENV=$2; shift ;;
+    --disable-pterodactyl) DISABLE_PTERO=yes ;;
+    --keep-pterodactyl-running) DISABLE_PTERO=no ;;
+    --wipe-db) WIPE_DB=yes ;;
+    --keep-db) WIPE_DB=no ;;
     --domain) DOMAIN=$2; shift ;;
     --port) PORT=$2; shift ;;
     --timezone) TIMEZONE=$2; shift ;;
@@ -267,21 +281,43 @@ if [ "$ACTION" = uninstall ]; then
   for f in /etc/nginx/sites-enabled/pterodactyl.conf.disabled-by-phoenix /etc/nginx/conf.d/pterodactyl.conf.disabled-by-phoenix; do
     if [ -e "$f" ]; then mv "$f" "${f%.disabled-by-phoenix}"; ok "Re-enabled Pterodactyl's nginx site ${f%.disabled-by-phoenix}"; fi
   done
+  restore_pteroq=""
+  [ -f "$PTERO_MARKER" ] && restore_pteroq=yes
   if crontab -l 2>/dev/null | grep -q '^# disabled by phoenix: '; then
     crontab -l 2>/dev/null | sed 's/^# disabled by phoenix: //' | crontab -
-    systemctl enable --now pteroq >/dev/null 2>&1 || true
-    ok "Re-enabled Pterodactyl's queue worker (pteroq) and cron job"
+    ok "Re-enabled Pterodactyl's cron job"
+    restore_pteroq=yes # older installers left no marker but always stopped pteroq too
   fi
+  if [ -n "$restore_pteroq" ] && systemctl cat pteroq >/dev/null 2>&1; then
+    systemctl enable --now pteroq >/dev/null 2>&1 && ok "Re-enabled Pterodactyl's queue worker (pteroq)"
+  fi
+  rm -f "$PTERO_MARKER"
   if command -v nginx >/dev/null && nginx -t >/dev/null 2>&1; then systemctl reload nginx || true; fi
   if [ -d "$CONF_DIR" ] && [ -n "$TTY" ] && [ "$ASSUME_YES" != yes ]; then
     remove_conf=""
     yes_no remove_conf "Also delete the configuration in $CONF_DIR (APP_KEY and database settings)" no
     if [ "$remove_conf" = yes ]; then
+      # Without APP_KEY, encrypted data in the database cannot be read again,
+      # so offer to drop a database that this installer created.
+      db_name=$(grep -E '^DB_DATABASE=' "$ENV_FILE" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '"' || true)
+      ptero_db=$(grep -E '^DB_DATABASE=' "$PTERO_ENV" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '"' || true)
+      if [ -n "$db_name" ] && [ "$db_name" != "$ptero_db" ] && mysql -u root -e "USE \`$db_name\`" >/dev/null 2>&1; then
+        drop_db=""
+        yes_no drop_db "Also delete the database $db_name (all Phoenix users, servers and nodes)" no
+        if [ "$drop_db" = yes ]; then
+          mysql -u root -e "DROP DATABASE \`$db_name\`"
+          ok "Deleted the database $db_name"
+        fi
+      fi
       rm -rf "$CONF_DIR"
       ok "Deleted $CONF_DIR"
     fi
   fi
-  ok "Phoenix removed. The database was kept; drop it yourself if you no longer need it."
+  if [ "${drop_db:-}" = yes ]; then
+    ok "Phoenix removed."
+  else
+    ok "Phoenix removed. The database was kept; drop it yourself if you no longer need it."
+  fi
   exit 0
 fi
 
@@ -362,6 +398,42 @@ wait_healthy() { # wait_healthy port
   return 1
 }
 
+disable_pterodactyl() {
+  install -d -m 0755 "$(dirname "$PTERO_MARKER")"
+  if systemctl is-enabled pteroq >/dev/null 2>&1 || systemctl is-active pteroq >/dev/null 2>&1; then
+    systemctl disable --now pteroq >/dev/null 2>&1 || true
+    touch "$PTERO_MARKER"
+  fi
+  if crontab -l 2>/dev/null | grep -q '^[^#].*artisan schedule:run'; then
+    crontab -l 2>/dev/null | sed '/^[^#].*artisan schedule:run/ s/^/# disabled by phoenix: /' | crontab -
+  fi
+  # On a Pterodactyl-database install without nginx, Wings may still reach
+  # the panel through Pterodactyl's site, so only switch it off when Phoenix
+  # takes over nginx or the panels do not share a database.
+  if [ "$USE_NGINX" = yes ] || [ "$MODE" = fresh ]; then
+    for f in /etc/nginx/sites-enabled/pterodactyl.conf /etc/nginx/conf.d/pterodactyl.conf; do
+      if [ -e "$f" ]; then mv "$f" "$f.disabled-by-phoenix"; fi
+    done
+    if [ "$USE_NGINX" != yes ] && command -v nginx >/dev/null && nginx -t >/dev/null 2>&1; then systemctl reload nginx || true; fi
+  fi
+  ok "Switched off Pterodactyl (its files and database are untouched; choose Uninstall in this installer to switch it back on)"
+}
+
+# A configuration left by an uninstall (which keeps it by default) holds the
+# APP_KEY the database was encrypted with: reinstall on top of it.
+if [ "$ACTION" = install ] && [ -z "$MODE" ] && [ ! -x "$PREFIX/phoenix" ] && grep -q '^APP_KEY=.\+' "$ENV_FILE" 2>/dev/null; then
+  info "Found the configuration of an earlier install in $CONF_DIR: reinstalling with it"
+  ACTION=repair
+  if [ -f "$PTERO_ENV" ]; then
+    yes_no DISABLE_PTERO "Keep Pterodactyl installed but switch it off (nginx site, queue worker, cron job) so Phoenix takes its place" yes
+    if [ "$DISABLE_PTERO" = yes ]; then
+      [ "$(env_value DB_DATABASE "$ENV_FILE")" = "$(env_value DB_DATABASE "$PTERO_ENV")" ] && MODE=pterodactyl || MODE=fresh
+      ls /etc/nginx/sites-enabled/phoenix.conf /etc/nginx/conf.d/phoenix.conf >/dev/null 2>&1 && USE_NGINX=yes || USE_NGINX=no
+      REINSTALL_DISABLE_PTERO=yes
+    fi
+  fi
+fi
+
 # ---- Repair ----
 
 if [ "$ACTION" = repair ]; then
@@ -389,6 +461,7 @@ if [ "$ACTION" = repair ]; then
     fi
   fi
   systemctl restart "$SERVICE"
+  [ -n "${REINSTALL_DISABLE_PTERO:-}" ] && disable_pterodactyl
   listen=$(env_value PHOENIX_LISTEN "$ENV_FILE")
   port=${listen##*:}
   if wait_healthy "${port:-8080}"; then
@@ -425,6 +498,18 @@ if [ -z "$MODE" ]; then
   fi
 fi
 case "$MODE" in fresh | pterodactyl) ;; *) die "--mode must be fresh or pterodactyl" ;; esac
+
+# Pterodactyl stays installed; its queue worker and cron would otherwise run
+# schedules a second time, and its nginx site would keep answering.
+if [ -f "$PTERO_ENV" ]; then
+  if [ "$MODE" = pterodactyl ]; then
+    yes_no DISABLE_PTERO "Switch off Pterodactyl's queue worker, cron job and (with nginx) its site so Phoenix takes its place" yes
+  else
+    yes_no DISABLE_PTERO "Keep Pterodactyl installed but switch it off (nginx site, queue worker, cron job) so Phoenix takes its place" yes
+  fi
+else
+  DISABLE_PTERO=no
+fi
 
 default_tz=$(timedatectl show -p Timezone --value 2>/dev/null || true)
 default_domain=$(hostname -f 2>/dev/null || hostname)
@@ -524,6 +609,15 @@ GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
     ok "Created database $DB_NAME and user $DB_USER"
+    leftover=$(mysql -u root -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$DB_NAME'" 2>/dev/null || echo 0)
+    if [ "${leftover:-0}" -gt 0 ]; then
+      warn "The database $DB_NAME still holds data from an earlier Phoenix install. Its key was deleted with that install's configuration, so node tokens, 2FA secrets and database host passwords in it can no longer be read."
+      yes_no WIPE_DB "Delete that data and start with an empty database (no keeps its users and servers; nodes then need to be configured again)" no
+      if [ "$WIPE_DB" = yes ]; then
+        mysql -u root -e "DROP DATABASE \`$DB_NAME\`; CREATE DATABASE \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'127.0.0.1'; FLUSH PRIVILEGES;"
+        ok "Emptied the database $DB_NAME"
+      fi
+    fi
   else
     ask DB_HOST "Database host" "$DB_HOST"
     ask DB_PORT "Database port" "$DB_PORT"
@@ -550,21 +644,32 @@ if [ "$MODE" = fresh ]; then
     ADMIN_PASSWORD="$(random_password 14)Aa1"
     GENERATED=yes
   fi
-  phx user:make --no-interaction --admin yes --email "$ADMIN_EMAIL" --username "$ADMIN_USER" \
-    --name-first Admin --name-last User --password "$ADMIN_PASSWORD" >/dev/null
-  ok "Created administrator $ADMIN_USER"
-fi
-
-# Pterodactyl's queue worker and cron would run schedules a second time.
-if [ "$MODE" = pterodactyl ]; then
-  STOP_PTERO=""
-  yes_no STOP_PTERO "Stop Pterodactyl's queue worker (pteroq) and cron job so schedules do not run twice" yes
-  if [ "$STOP_PTERO" = yes ]; then
-    systemctl disable --now pteroq >/dev/null 2>&1 || true
-    if crontab -l 2>/dev/null | grep -q 'artisan schedule:run' ; then
-      crontab -l 2>/dev/null | sed '/artisan schedule:run/ s/^#*/# disabled by phoenix: /' | crontab -
+  make_admin() {
+    phx user:make --no-interaction --admin yes --email "$ADMIN_EMAIL" --username "$ADMIN_USER" \
+      --name-first Admin --name-last User --password "$ADMIN_PASSWORD" 2>&1 >/dev/null
+  }
+  if out=$(make_admin); then
+    ok "Created administrator $ADMIN_USER"
+  else
+    case "$out" in *"already exists"*) ;; *) printf '%s\n' "$out" >&2; die "could not create the administrator" ;; esac
+    warn "A user with the e-mail $ADMIN_EMAIL or username $ADMIN_USER is already in the database"
+    yes_no RESET_ADMIN "Give that user the password from this install and make it an administrator" yes
+    if [ "$RESET_ADMIN" = yes ]; then
+      if phx help 2>&1 | grep -q 'user:password'; then
+        for ref in "$ADMIN_EMAIL" "$ADMIN_USER"; do
+          phx user:password --no-interaction --user "$ref" --password "$ADMIN_PASSWORD" --admin yes >/dev/null 2>&1 && break
+        done || die "could not reset the password of $ADMIN_USER"
+      else
+        # Releases before user:password: replace the user instead.
+        for ref in "$ADMIN_EMAIL" "$ADMIN_USER"; do phx user:delete --no-interaction --user "$ref" >/dev/null 2>&1 || true; done
+        out=$(make_admin) || { printf '%s\n' "$out" >&2; die "could not replace the existing user (it may own servers); sign in with it, or run '$PREFIX/phoenix -env $ENV_FILE user:password'"; }
+      fi
+      ok "Reset administrator $ADMIN_USER"
+    else
+      GENERATED=""
+      ADMIN_KEPT=yes
+      ok "Kept the existing user; sign in with its old password"
     fi
-    ok "Stopped pteroq and commented out the artisan cron job (undo with 'systemctl enable --now pteroq' and 'crontab -e')"
   fi
 fi
 
@@ -576,6 +681,10 @@ systemctl enable --now "$SERVICE" >/dev/null 2>&1
 systemctl restart "$SERVICE"
 ok "Started the phoenix service"
 
+# ---- Switch off Pterodactyl ----
+
+[ "$DISABLE_PTERO" = yes ] && disable_pterodactyl
+
 # ---- nginx ----
 
 if [ "$USE_NGINX" = yes ]; then
@@ -586,14 +695,6 @@ if [ "$USE_NGINX" = yes ]; then
     ln -sf "$SITE" /etc/nginx/sites-enabled/phoenix.conf
   else
     SITE=/etc/nginx/conf.d/phoenix.conf
-  fi
-  if [ "$MODE" = pterodactyl ]; then
-    for f in /etc/nginx/sites-enabled/pterodactyl.conf /etc/nginx/conf.d/pterodactyl.conf; do
-      if [ -e "$f" ]; then
-        mv "$f" "$f.disabled-by-phoenix"
-        warn "Disabled Pterodactyl's nginx site ($f). Rename it back and remove $SITE to switch back."
-      fi
-    done
   fi
   cat >"$SITE" <<EOF
 server {
@@ -639,6 +740,7 @@ printf '  Panel:   %s\n' "$URL"
 if [ "$MODE" = fresh ]; then
   printf '  Login:   %s\n' "$ADMIN_USER"
   [ -n "$GENERATED" ] && printf '  Password: %s  %s(shown once, change it after you sign in)%s\n' "$ADMIN_PASSWORD" "$C_DIM" "$C_RESET"
+  [ -n "${ADMIN_KEPT:-}" ] && printf '  Password: the one you used before\n'
 else
   printf '  Sign in with your Pterodactyl account. Wings needs no changes'
   [ "$USE_NGINX" = yes ] && printf ' as long as the panel keeps its address'

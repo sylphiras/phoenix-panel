@@ -21,6 +21,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/sylphiras/phoenix-panel/internal/config"
+	"github.com/sylphiras/phoenix-panel/internal/crypto/hash"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/database"
 	"github.com/sylphiras/phoenix-panel/internal/eggs"
@@ -51,6 +52,7 @@ var commands = []command{
 	{"database:create", "create the panel's database and MySQL user (needs an admin account such as root)", databaseCreate},
 	{"environment:mail", "set the e-mail driver and SMTP details", environmentMail},
 	{"user:make", "create a user", userMake},
+	{"user:password", "set a user's password, and optionally make them an administrator", userPassword},
 	{"user:disable2fa", "turn off two-factor authentication for a user", userDisable2FA},
 	{"user:delete", "delete a user who owns no servers", userDelete},
 	{"location:make", "create a location", locationMake},
@@ -559,6 +561,61 @@ func userDisable2FA(ctx context.Context, g *globals, args []string) error {
 		return err
 	}
 	fmt.Printf("Two-factor authentication has been disabled for %s.\n", u.Email)
+	return nil
+}
+
+// userPassword sets a user's password. The installer uses it when the
+// administrator it is asked to create already exists in the database.
+func userPassword(ctx context.Context, g *globals, args []string) error {
+	fs := newFlags("user:password")
+	ref := fs.String("user", "", "the user's e-mail address or username")
+	password := fs.String("password", "", "new password (8+ characters with upper and lower case and a number)")
+	admin := fs.String("admin", "", "also set whether the user is an administrator (yes/no)")
+	noInteraction := fs.Bool("no-interaction", false, "never prompt")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	_, db, err := openDB(ctx, g)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	p := newPrompter(*noInteraction)
+	r, err := p.ask("Email address or username", *ref, "")
+	if err != nil {
+		return err
+	}
+	u, err := findUser(ctx, db, r)
+	if err != nil {
+		return err
+	}
+	pw := *password
+	if pw == "" {
+		if pw, err = p.secret("New password", "", false); err != nil {
+			return err
+		}
+	}
+	if !validPassword(pw) {
+		return fmt.Errorf("the password must be at least 8 characters long and contain upper and lower case letters and a number")
+	}
+	hashed, err := hash.Make(pw)
+	if err != nil {
+		return err
+	}
+	isAdmin := u.RootAdmin
+	switch strings.ToLower(*admin) {
+	case "yes", "true", "1":
+		isAdmin = true
+	case "no", "false", "0":
+		isAdmin = false
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE users SET password = ?, root_admin = ?, updated_at = ? WHERE id = ?", hashed, isAdmin, time.Now(), u.ID); err != nil {
+		return err
+	}
+	if err := users.InvalidateSessions(ctx, db, u.ID); err != nil {
+		return err
+	}
+	fmt.Printf("Password updated for %s (%s)\n", u.Username, u.Email)
 	return nil
 }
 
