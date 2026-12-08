@@ -4,6 +4,7 @@ import { Button, Card, ErrorText, Field, Input, Loading, Select, SuccessText, To
 import { api, useAction, useQuery } from '../../lib/api'
 import { nativeName } from '../../i18n'
 import { P } from './common'
+import { PhoenixSettings } from './PhoenixSettings'
 
 type Values = Record<string, string>
 
@@ -15,13 +16,50 @@ interface MailResponse {
   data: { driver: string; settings: Record<string, string | number>; password_set: boolean }
 }
 
+type Section = 'general' | 'sso' | 'splitting' | 'nodes'
+
 export function AdminSettings() {
+  const { t } = useTranslation('admin')
+  const [section, setSection] = useState<Section>(() => {
+    const h = window.location.hash.slice(1)
+    return (['general', 'sso', 'splitting', 'nodes'] as const).find((x) => x === h) ?? 'general'
+  })
   const q = useQuery<SettingsResponse>(`${P}/settings`)
-  if (!q.data) return q.error ? <ErrorText>{q.error.message}</ErrorText> : <Loading />
+  const go = (s: Section) => {
+    setSection(s)
+    window.history.replaceState(null, '', s === 'general' ? window.location.pathname : `#${s}`)
+  }
   return (
     <div className="space-y-6">
-      <SettingsForm initial={q.data.data.settings} languages={q.data.data.languages} />
-      <MailForm />
+      <div className="flex flex-wrap gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-1 text-sm sm:inline-flex">
+        {(['general', 'sso', 'splitting', 'nodes'] as const).map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => go(s)}
+            className={`rounded-lg px-3 py-1.5 transition-colors ${section === s ? 'bg-white/[0.08] text-white' : 'text-zinc-400 hover:text-zinc-200'}`}
+          >
+            {t(`settings.sections.${s}`)}
+          </button>
+        ))}
+      </div>
+      {section === 'general' &&
+        (!q.data ? (
+          q.error ? (
+            <ErrorText>{q.error.message}</ErrorText>
+          ) : (
+            <Loading />
+          )
+        ) : (
+          <>
+            <SettingsForm initial={q.data.data.settings} languages={q.data.data.languages} />
+            <PhoenixSettings section="branding" />
+            <MailForm />
+          </>
+        ))}
+      {section === 'sso' && <PhoenixSettings section="sso" />}
+      {section === 'splitting' && <PhoenixSettings section="splitting" />}
+      {section === 'nodes' && <PhoenixSettings section="nodes" />}
     </div>
   )
 }

@@ -326,7 +326,7 @@
   "settings": {
     "general": "General",
     "name": "Panel name",
-    "nameHint": "Shown in the page title and e-mails.",
+    "nameHint": "Shown in the sidebar, the sign-in page, the browser tab and e-mails.",
     "twoFactor": "Require two-factor authentication",
     "twoFactorHint": "Users without 2FA must set it up before they can continue.",
     "twoFactorNone": "Not required",
@@ -360,6 +360,59 @@
     "fromAddress": "From address",
     "fromName": "From name",
     "sendTest": "Send test e-mail",
-    "testSent": "Test e-mail sent to your address."
+    "testSent": "Test e-mail sent to your address.",
+    "sections": {
+      "general": "General",
+      "sso": "Sign-in providers",
+      "splitting": "Server splitting",
+      "nodes": "Node health"
+    },
+    "branding": {
+      "title": "Branding",
+      "hint": "The panel name is set above. You can also replace the logo.",
+      "logo": "Logo URL",
+      "logoHint": "A square image (SVG or PNG), as a full URL or a path such as /logo.svg. Leave empty for the default logo."
+    },
+    "sso": {
+      "title": "Sign in with Discord, Google or GitHub",
+      "hint": "Each provider is optional. Create an OAuth app at the provider, set its redirect URL to the callback URL shown below, then paste the client ID and secret here.",
+      "linkByEmail": "Link accounts by email",
+      "linkByEmailHint": "Signs in an existing user whose email matches the provider's verified email. Administrator accounts must always link from their account page.",
+      "register": "Create accounts on first sign-in",
+      "registerHint": "Lets anyone with an account at an enabled provider create a panel account. Leave off to allow existing users only.",
+      "enabled": "Enabled",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "secretKeep": "Saved. Leave empty to keep it.",
+      "callback": "Callback URL",
+      "callbackHint": "Leave empty for the default. A custom URL can use any path on this panel except /api.",
+      "redirectUri": "Redirect URL to register at {{provider}}:",
+      "console": "Open the {{provider}} developer console"
+    },
+    "splitting": {
+      "title": "Server splitting",
+      "hint": "Lets server owners split part of a server's memory, disk and CPU into new servers on the same node, and merge them back.",
+      "enabled": "Allow server splitting",
+      "maxSplits": "Splits per server",
+      "maxSplitsHint": "0 means no limit.",
+      "minimum": "Smallest split",
+      "maximum": "Largest split (optional)",
+      "memory": "Memory",
+      "disk": "Disk",
+      "cpu": "CPU",
+      "mb": "MB",
+      "percent": "% of one core",
+      "zeroNoMax": "0 means no maximum.",
+      "note": "The original server always keeps at least the smallest split size. A split server cannot be split again, and servers with unlimited memory or disk cannot be split."
+    },
+    "nodes": {
+      "title": "Node health",
+      "hint": "Checks every node's Wings daemon on an interval and shows uptime, latency and resource use on the dashboard.",
+      "enabled": "Check nodes and show node health to administrators",
+      "public": "Show node status to users",
+      "publicHint": "Users see whether the nodes their servers run on are online, and their uptime. Hardware details stay admin-only.",
+      "interval": "Check interval",
+      "intervalHint": "Seconds (15–3600)."
+    }
   }
 }

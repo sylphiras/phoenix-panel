@@ -2,8 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { AuthCard, buttonClass, FormMessage, inputClass } from '../components/AuthCard'
+import { SsoIcon } from '../components/SsoIcon'
 import { checkpoint, login, type LoginResult } from '../lib/auth'
 import { recaptchaToken } from '../lib/recaptcha'
+import { useSite } from '../lib/site'
+import { ssoErrorKey } from '../lib/sso'
 
 function finish(result: LoginResult) {
   if (result.complete) {
@@ -14,9 +17,14 @@ function finish(result: LoginResult) {
 
 export function Login() {
   const { t } = useTranslation(['auth', 'common'])
-  const [error, setError] = useState<string>()
+  const site = useSite()
+  const params = new URLSearchParams(window.location.search)
+  const ssoError = ssoErrorKey(params.get('sso_error'))
+  const [error, setError] = useState<string | undefined>(ssoError ? t(ssoError) : undefined)
   const [busy, setBusy] = useState(false)
-  const [token, setToken] = useState<string>()
+  // A sign-in with Discord, Google or GitHub that needs 2FA comes back here
+  // with the checkpoint token.
+  const [token, setToken] = useState<string | undefined>(params.get('checkpoint') ?? undefined)
   const [recovery, setRecovery] = useState(false)
 
   const run = async (fn: () => Promise<void>) => {
@@ -77,9 +85,29 @@ export function Login() {
     )
   }
 
+  const providers = site?.sso ?? []
   return (
-    <AuthCard title={t('title')} subtitle={t('subtitle')}>
-      <form className="mt-6 flex flex-col gap-4" onSubmit={onLogin}>
+    <AuthCard title={t('title', { name: site?.name || t('common:appName') })} subtitle={t('subtitle')}>
+      {providers.length > 0 && (
+        <div className="mt-6 flex flex-col gap-2">
+          {providers.map((p) => (
+            <a
+              key={p.id}
+              href={`/auth/sso/${p.id}`}
+              className="flex items-center justify-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-zinc-100 transition hover:bg-white/[0.08]"
+            >
+              <SsoIcon provider={p.id} />
+              {t('sso.continueWith', { provider: p.name })}
+            </a>
+          ))}
+          <div className="mt-2 flex items-center gap-3 text-xs text-zinc-500">
+            <span className="h-px flex-1 bg-white/10" />
+            {t('sso.or')}
+            <span className="h-px flex-1 bg-white/10" />
+          </div>
+        </div>
+      )}
+      <form className={`${providers.length > 0 ? 'mt-2' : 'mt-6'} flex flex-col gap-4`} onSubmit={onLogin}>
         <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
           {t('username')}
           <input className={inputClass} name="user" autoComplete="username" autoFocus required />

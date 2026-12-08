@@ -25,7 +25,9 @@ import {
 import { api, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { dateTime, relative } from '../../lib/format'
 import { HttpError } from '../../lib/http'
+import { ssoErrorKey, type SsoProvider } from '../../lib/sso'
 import { useUser } from '../../lib/user'
+import { SsoIcon } from '../../components/SsoIcon'
 
 export function AccountLayout() {
   const { t } = useTranslation('account')
@@ -120,7 +122,65 @@ export function AccountOverview() {
         </form>
       </Card>
       <TwoFactor />
+      <SignInMethods />
     </div>
+  )
+}
+
+/** Discord, Google and GitHub accounts linked for sign-in. */
+function SignInMethods() {
+  const { t } = useTranslation(['account', 'auth'])
+  const q = useQuery<{ data: SsoProvider[] }>('/api/phoenix/account/sso')
+  const params = new URLSearchParams(window.location.search)
+  const errorKey = ssoErrorKey(params.get('sso_error'))
+  const linked = params.get('sso_linked')
+  const providers = q.data?.data ?? []
+  if (q.data && providers.length === 0 && !errorKey) return null
+  return (
+    <Card title={t('sso.title')}>
+      <p className="mb-4 text-sm text-zinc-400">{t('sso.hint')}</p>
+      {errorKey && <ErrorText>{t(errorKey)}</ErrorText>}
+      {linked && !errorKey && providers.find((p) => p.id === linked)?.linked && <SuccessText>{t('sso.linkedDone', { provider: providers.find((p) => p.id === linked)?.name ?? linked })}</SuccessText>}
+      {!q.data ? (
+        <Loading />
+      ) : (
+        <ul className="divide-y divide-white/[0.06]">
+          {providers.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-3 py-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.05] text-white">
+                  <SsoIcon provider={p.id} className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm text-zinc-100">{p.name}</p>
+                  <p className="truncate text-xs text-zinc-500">
+                    {p.linked ? t('sso.linkedAs', { name: p.linked.display_name || p.linked.email || p.name }) : t('sso.notLinked')}
+                  </p>
+                </div>
+              </div>
+              {p.linked ? (
+                <ConfirmButton
+                  label={t('sso.unlink')}
+                  title={t('sso.unlinkTitle', { provider: p.name })}
+                  body={t('sso.unlinkBody', { provider: p.name })}
+                  confirm={t('sso.unlink')}
+                  onConfirm={async () => {
+                    await api.del(`/api/phoenix/account/sso/${p.id}`)
+                    await q.reload()
+                  }}
+                />
+              ) : (
+                p.enabled && (
+                  <a href={`/auth/sso/${p.id}?link=1`} className="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.08]">
+                    {t('sso.link')}
+                  </a>
+                )
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }
 

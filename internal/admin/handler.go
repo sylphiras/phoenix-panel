@@ -48,6 +48,8 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/settings/mail", w(h.getMail))
 	r.Patch("/settings/mail", w(h.updateMail))
 	r.Post("/settings/mail/test", w(h.testMail))
+	r.Get("/settings/phoenix", w(h.getPhoenixSettings))
+	r.Patch("/settings/phoenix", w(h.updatePhoenixSettings))
 
 	r.Get("/databases", w(h.listHosts))
 	r.Post("/databases", w(h.storeHost))

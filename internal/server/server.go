@@ -27,12 +27,15 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
 	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
 	"github.com/sylphiras/phoenix-panel/internal/remote"
 	"github.com/sylphiras/phoenix-panel/internal/s3"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
+	"github.com/sylphiras/phoenix-panel/internal/splits"
+	"github.com/sylphiras/phoenix-panel/internal/sso"
 	"github.com/sylphiras/phoenix-panel/internal/users"
 	"github.com/sylphiras/phoenix-panel/internal/version"
 	"github.com/sylphiras/phoenix-panel/internal/webauth"
@@ -46,17 +49,19 @@ type Server struct {
 	db  *sqlx.DB
 	log *slog.Logger
 
-	enc       *laravel.Encrypter
-	settings  *settings.Store
-	wings     *wings.Client
-	activity  *activity.Logger
-	databases *databases.Manager
-	auth      *auth.Authenticator
-	sessions  *session.Store
-	notify    *notify.Notifier
-	schedules *schedules.Runner
-	backups   *backups.Service
-	mailer    *mail.Mailer
+	enc        *laravel.Encrypter
+	settings   *settings.Store
+	wings      *wings.Client
+	activity   *activity.Logger
+	databases  *databases.Manager
+	auth       *auth.Authenticator
+	sessions   *session.Store
+	notify     *notify.Notifier
+	schedules  *schedules.Runner
+	backups    *backups.Service
+	mailer     *mail.Mailer
+	nodeHealth *nodehealth.Monitor
+	sso        *sso.Handler
 }
 
 // New creates a Server. db may be nil in tests, which disables the APIs that
@@ -97,6 +102,8 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 		s.backups.S3 = &s3.Client{Cfg: s3.Config{Region: cfg.S3Region, Key: cfg.S3Key, Secret: cfg.S3Secret, Bucket: cfg.S3Bucket,
 			Endpoint: cfg.S3Endpoint, PathStyle: cfg.S3PathStyle, Accelerate: cfg.S3Accelerate, StorageClass: cfg.S3StorageClass}}
 	}
+	s.nodeHealth = &nodehealth.Monitor{DB: db, Wings: s.wings, Settings: s.settings, Log: log}
+	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
 		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
 		return err
@@ -111,6 +118,9 @@ func (s *Server) Background(ctx context.Context) {
 	}
 	if s.db != nil {
 		go maintenance.Loop(ctx, s.db, s.log, s.cfg.BackupPruneAge, s.cfg.ActivityPruneDays)
+	}
+	if s.nodeHealth != nil {
+		go s.nodeHealth.Loop(ctx)
 	}
 	if s.sessions == nil {
 		return
@@ -180,6 +190,11 @@ func (s *Server) Routes() http.Handler {
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Compress(5))
 	r.Use(securityHeaders)
+	if s.sso != nil && s.sessions != nil {
+		// SSO callbacks can be configured at any path, so they are
+		// matched before routing.
+		r.Use(s.sso.Intercept(s.sessions.Middleware()))
+	}
 
 	r.Route("/api", func(r chi.Router) {
 		r.Route("/phoenix", func(r chi.Router) {
@@ -190,6 +205,12 @@ func (s *Server) Routes() http.Handler {
 				r.Route("/admin", func(r chi.Router) {
 					r.Use(s.statefulSession, s.auth.Middleware, admin.RequireSessionOrApplicationKey, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
 					adm.Routes(r)
+					r.Route("/nodes/health", s.nodeHealth.AdminRoutes)
+				})
+				r.Group(func(r chi.Router) {
+					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter(s.cfg.ClientRateLimit).Middleware)
+					r.Route("/nodes/health", s.nodeHealth.Routes)
+					r.Route("/account/sso", s.sso.AccountRoutes)
 				})
 			}
 		})
@@ -245,6 +266,7 @@ func (s *Server) Routes() http.Handler {
 	index := webui.Handler()
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(s.sessions.Middleware())
+		s.sso.Routes(r)
 		(&webauth.Handler{
 			DB: s.db, Enc: s.enc, Settings: s.settings, Activity: s.activity, Notify: s.notify,
 			Sessions: s.sessions, Log: s.log, AppURL: s.cfg.AppURL, TwoFactorWindow: s.cfg.TwoFactorWindow, Index: index,
@@ -333,17 +355,40 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		Enabled bool   `json:"enabled"`
 		SiteKey string `json:"site_key"`
 	}
+	type provider struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	type features struct {
+		ServerSplitting bool `json:"server_splitting"`
+		NodeHealth      bool `json:"node_health"`
+		NodeHealthUsers bool `json:"node_health_users"`
+	}
 	out := struct {
-		Name          string    `json:"name"`
-		Version       string    `json:"version"`
-		DefaultLocale string    `json:"default_locale"`
-		Recaptcha     recaptcha `json:"recaptcha"`
-	}{s.cfg.AppName, version.Version, s.cfg.Locale, recaptcha{}}
+		Name          string     `json:"name"`
+		LogoURL       string     `json:"logo_url"`
+		Version       string     `json:"version"`
+		DefaultLocale string     `json:"default_locale"`
+		Recaptcha     recaptcha  `json:"recaptcha"`
+		SSO           []provider `json:"sso"`
+		Features      features   `json:"features"`
+	}{Name: s.cfg.AppName, Version: version.Version, DefaultLocale: s.cfg.Locale, SSO: []provider{}}
 	if s.settings != nil {
 		ctx := r.Context()
 		out.Name = s.settings.Get(ctx, "app:name")
+		out.LogoURL = s.settings.Get(ctx, admin.KeyLogoURL)
 		out.DefaultLocale = s.settings.Get(ctx, "app:locale")
 		out.Recaptcha = recaptcha{s.settings.Bool(ctx, "recaptcha:enabled"), s.settings.Get(ctx, "recaptcha:website_key")}
+		out.Features = features{
+			ServerSplitting: s.settings.Bool(ctx, splits.KeyEnabled),
+			NodeHealth:      s.settings.Bool(ctx, nodehealth.KeyEnabled),
+			NodeHealthUsers: s.settings.Bool(ctx, nodehealth.KeyEnabled) && s.settings.Bool(ctx, nodehealth.KeyPublic),
+		}
+		if s.sso != nil {
+			for _, p := range s.sso.Enabled(ctx) {
+				out.SSO = append(out.SSO, provider{p.ID, p.Name})
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

@@ -4,6 +4,7 @@ import { stateTone } from '../../components/ServerCard'
 import { Badge, Button, Card, Copyable, Meter } from '../../components/ui'
 import { api } from '../../lib/api'
 import { bytes, uptime } from '../../lib/format'
+import { useSite } from '../../lib/site'
 import { useServer } from './context'
 
 interface Stats {
@@ -21,6 +22,12 @@ const maxLines = 500
 
 /** Connects to Wings' websocket for console output, stats and power state. */
 function useConsole(base: string, enabled: boolean) {
+  // Daemon messages are prefixed with the panel name.
+  const site = useSite()
+  const label = useRef('Phoenix')
+  useEffect(() => {
+    label.current = site?.name || 'Phoenix'
+  }, [site?.name])
   const [lines, setLines] = useState<string[]>([])
   const [state, setState] = useState<string>()
   const [stats, setStats] = useState<Stats>()
@@ -60,7 +67,7 @@ function useConsole(base: string, enabled: boolean) {
               push(args[0] ?? '')
               break
             case 'daemon message':
-              push(`[Phoenix] ${args[0] ?? ''}`)
+              push(`[${label.current}] ${args[0] ?? ''}`)
               break
             case 'daemon error':
             case 'jwt error':
