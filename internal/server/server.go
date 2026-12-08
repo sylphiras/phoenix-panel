@@ -171,7 +171,7 @@ func (s *Server) Routes() http.Handler {
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)

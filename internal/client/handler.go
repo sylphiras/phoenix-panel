@@ -19,6 +19,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
+	"github.com/sylphiras/phoenix-panel/internal/wings"
 )
 
 // Handler serves the Client API.
@@ -31,6 +32,7 @@ type Handler struct {
 	Sessions *session.Store
 	Cfg      *config.Config
 	Auth     *auth.Authenticator
+	Wings    *wings.Client
 	// RateLimit is the api.client throttle, applied after authentication.
 	RateLimit func(http.Handler) http.Handler
 	// Revoke disconnects a user from Wings after a password change.
@@ -75,7 +77,25 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/account/ssh-keys", h.w(h.storeSSHKey))
 		r.Post("/account/ssh-keys/remove", h.w(h.deleteSSHKey))
 		r.Get("/permissions", h.w(h.permissions))
+		r.Get("/", h.w(h.listServers))
+		r.Route("/servers/{server}", h.serverRoutes)
 	})
+}
+
+// resourceLimit is ResourceLimit::middleware(): a per-server throttle.
+func resourceLimit(name string, limit int, period time.Duration) func(http.Handler) http.Handler {
+	l := &api.RateLimiter{Limit: limit, Period: period, Key: func(r *http.Request) string { return name + ":" + srv(r).Server.UUID }}
+	return l.Middleware
+}
+
+func (h *Handler) serverRoutes(r chi.Router) {
+	r.Use(h.serverAccess)
+	r.Get("/", h.w(h.viewServer))
+	r.With(resourceLimit("websocket", 5, time.Minute)).Get("/websocket", h.w(h.websocket))
+	r.Get("/resources", h.w(h.resources))
+	r.Get("/activity", h.w(h.serverActivity))
+	r.Post("/command", h.w(h.command))
+	r.Post("/power", h.w(h.power))
 }
 
 func (h *Handler) validator() *api.Validator { return &api.Validator{DB: h.DB} }

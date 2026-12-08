@@ -122,11 +122,21 @@ def run_sql(statements):
         subprocess.run(cmd + ["-e", stmt], check=True)
 
 
+def token_for(step, token):
+    """A step or case with "as": "name" uses the token given as
+    name=token in $COMPAT_TOKENS (comma separated)."""
+    import os
+    if "as" not in step:
+        return token
+    pairs = dict(p.split("=", 1) for p in os.environ.get("COMPAT_TOKENS", "").split(",") if "=" in p)
+    return pairs[step["as"]]
+
+
 def run_scenario(base, token, scenario):
     run_sql(scenario.get("before_sql", []))
     env, out = {}, []
     for step in scenario["steps"]:
-        status, body = call(base, token, step["method"], substitute(step["path"], env), substitute(step.get("body"), env))
+        status, body = call(base, token_for(step, token), step["method"], substitute(step["path"], env), substitute(step.get("body"), env))
         for var, path in step.get("capture", {}).items():
             env[var] = lookup(body, path)
         out.append((status, body))
@@ -172,7 +182,7 @@ def main():
         total += 1
         results = []
         for base in (ptero, phoenix):
-            status, body = call(base, token, case["method"], case["path"], case.get("body"))
+            status, body = call(base, token_for(case, token), case["method"], case["path"], case.get("body"))
             if "cleanup" in case and isinstance(body, dict) and status < 300:
                 c = case["cleanup"]
                 cid = (body.get("attributes") or {}).get("id")

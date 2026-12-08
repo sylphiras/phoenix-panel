@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -247,4 +248,14 @@ func (c *Client) RestoreBackup(ctx context.Context, n *models.Node, serverUUID, 
 // DeleteBackup is DELETE /api/servers/{uuid}/backup/{backup}.
 func (c *Client) DeleteBackup(ctx context.Context, n *models.Node, serverUUID, backupUUID string) error {
 	return c.call(ctx, n, http.MethodDelete, "/api/servers/"+serverUUID+"/backup/"+backupUUID, nil)
+}
+
+// StatusOf returns the HTTP status Wings answered with for an error from
+// this client, or 0 when Wings could not be reached.
+func StatusOf(err error) int {
+	var ae *api.Error
+	if errors.As(err, &ae) && ae.Code == "DaemonConnectionException" && ae.Status != http.StatusGatewayTimeout {
+		return ae.Status
+	}
+	return 0
 }

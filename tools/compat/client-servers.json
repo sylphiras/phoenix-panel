@@ -1,0 +1,176 @@
+[
+ {
+  "name": "list servers",
+  "method": "GET",
+  "path": "/api/client"
+ },
+ {
+  "name": "list servers include egg,subusers",
+  "method": "GET",
+  "path": "/api/client?include=egg,subusers"
+ },
+ {
+  "name": "list owner",
+  "method": "GET",
+  "path": "/api/client?type=owner"
+ },
+ {
+  "name": "list admin (not admin)",
+  "method": "GET",
+  "path": "/api/client?type=admin"
+ },
+ {
+  "name": "list admin-all as admin",
+  "as": "admin",
+  "method": "GET",
+  "path": "/api/client?type=admin-all&per_page=2"
+ },
+ {
+  "name": "list admin as admin",
+  "as": "admin",
+  "method": "GET",
+  "path": "/api/client?type=admin"
+ },
+ {
+  "name": "list filter name",
+  "method": "GET",
+  "path": "/api/client?filter[name]=FIXTURE"
+ },
+ {
+  "name": "list filter star ip",
+  "method": "GET",
+  "path": "/api/client?filter[*]=127.0.0.1:2700"
+ },
+ {
+  "name": "list filter star port",
+  "method": "GET",
+  "path": "/api/client?filter[*]=:27001"
+ },
+ {
+  "name": "list filter star text",
+  "method": "GET",
+  "path": "/api/client?filter[*]=e4dd"
+ },
+ {
+  "name": "list bad filter",
+  "method": "GET",
+  "path": "/api/client?filter[node]=x"
+ },
+ {
+  "name": "list as subuser",
+  "as": "sub",
+  "method": "GET",
+  "path": "/api/client"
+ },
+ {
+  "name": "view",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37"
+ },
+ {
+  "name": "view full uuid",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2?include=egg,subusers"
+ },
+ {
+  "name": "view missing",
+  "method": "GET",
+  "path": "/api/client/servers/abcdefgh"
+ },
+ {
+  "name": "view as subuser",
+  "as": "sub",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37?include=subusers"
+ },
+ {
+  "name": "view as admin",
+  "as": "admin",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37"
+ },
+ {
+  "name": "view as other user",
+  "as": "other",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37"
+ },
+ {
+  "name": "resources",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/resources"
+ },
+ {
+  "name": "websocket",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/websocket",
+  "normalize": [
+   "token"
+  ]
+ },
+ {
+  "name": "command invalid",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/command",
+  "body": {}
+ },
+ {
+  "name": "command",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/command",
+  "body": {
+   "command": "say hi"
+  }
+ },
+ {
+  "name": "power invalid",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/power",
+  "body": {
+   "signal": "explode"
+  }
+ },
+ {
+  "name": "power start",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/power",
+  "body": {
+   "signal": "start"
+  }
+ },
+ {
+  "name": "power as subuser denied",
+  "as": "sub",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/power",
+  "body": {
+   "signal": "start"
+  }
+ },
+ {
+  "name": "command as subuser",
+  "as": "sub",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/command",
+  "body": {
+   "command": "list"
+  }
+ },
+ {
+  "name": "activity as subuser denied",
+  "as": "sub",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/activity"
+ },
+ {
+  "name": "activity",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/activity?sort=-timestamp&per_page=2&include=actor",
+  "normalize": [
+   "id",
+   "timestamp",
+   "next",
+   "previous"
+  ]
+ }
+]

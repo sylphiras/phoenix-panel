@@ -55,6 +55,10 @@ type Config struct {
 	// TwoFactorWindow is APP_2FA_WINDOW: how many 30 second steps either
 	// side of now a TOTP code is accepted for.
 	TwoFactorWindow int64
+	// NewServerIdentifiers is PTERODACTYL_USE_SERVER_IDENTIFIERS.
+	NewServerIdentifiers bool
+	// HideAdminActivity is APP_ACTIVITY_HIDE_ADMIN.
+	HideAdminActivity bool
 }
 
 // DBConfig holds MySQL/MariaDB connection settings.
@@ -119,6 +123,8 @@ func Load(envFile string) (*Config, error) {
 		cfg.SessionSameSite = http.SameSiteLaxMode
 	}
 	cfg.TwoFactorWindow = int64(envInt("APP_2FA_WINDOW", 4))
+	cfg.NewServerIdentifiers = envBool("PTERODACTYL_USE_SERVER_IDENTIFIERS", false)
+	cfg.HideAdminActivity = envBool("APP_ACTIVITY_HIDE_ADMIN", false)
 
 	if _, err := url.Parse(cfg.AppURL); err != nil {
 		return nil, fmt.Errorf("APP_URL is not a valid URL: %w", err)

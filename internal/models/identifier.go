@@ -30,3 +30,20 @@ func (u *User) Name() string {
 	}
 	return first + " " + last
 }
+
+// ParseIdentifier reverses Identifier, returning the UUID.
+func ParseIdentifier(prefix, identifier string) (string, bool) {
+	rest, ok := strings.CutPrefix(identifier, prefix+"_")
+	if !ok {
+		return "", false
+	}
+	raw, err := identifierEncoding.DecodeString(strings.ToUpper(rest))
+	if err != nil || len(raw) != 16 {
+		return "", false
+	}
+	u, err := uuid.FromBytes(raw)
+	if err != nil {
+		return "", false
+	}
+	return u.String(), true
+}
