@@ -5,7 +5,7 @@ import { Button, Card, Copyable, ErrorText, Field, Input, Loading, SuccessText, 
 import { api, useAction, useQuery } from '../../lib/api'
 import { P } from './common'
 
-// Phoenix-only settings: branding, sign-in providers, server splitting and
+// Phoenix-only settings: sign-in providers, server splitting and
 // node health (/api/phoenix/admin/settings/phoenix).
 
 type Values = Record<string, string>
@@ -18,7 +18,7 @@ interface Response {
   }
 }
 
-type Section = 'branding' | 'sso' | 'splitting' | 'nodes'
+type Section = 'sso' | 'splitting' | 'nodes'
 
 const consoles: Record<string, string> = {
   discord: 'https://discord.com/developers/applications',
@@ -41,7 +41,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const bool = (k: string) => f[k] === 'true'
   const toggle = (k: string, label: string) => <Toggle checked={bool(k)} onChange={(v) => setF({ ...f, [k]: String(v) })} label={label} />
-  const prefix = { branding: 'phoenix:branding:', sso: 'phoenix:sso:', splitting: 'phoenix:split:', nodes: 'phoenix:node_health:' }[section]
+  const prefix = { sso: 'phoenix:sso:', splitting: 'phoenix:split:', nodes: 'phoenix:node_health:' }[section]
 
   const save = async () => {
     setSaved(false)
@@ -71,20 +71,6 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
   )
 
   let body: ReactNode = null
-  if (section === 'branding') {
-    body = (
-      <Card title={t('settings.branding.title')}>
-        <div className="space-y-4">
-          <p className="text-sm text-zinc-400">{t('settings.branding.hint')}</p>
-          <Field label={t('settings.branding.logo')} hint={t('settings.branding.logoHint')}>
-            <Input value={f['phoenix:branding:logo_url'] ?? ''} onChange={set('phoenix:branding:logo_url')} placeholder="https://example.com/logo.svg" />
-          </Field>
-          {footer}
-        </div>
-      </Card>
-    )
-  }
-
   if (section === 'sso') {
     body = (
       <div className="space-y-6">
@@ -128,7 +114,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
                   <Field label={t('settings.sso.callback')} hint={t('settings.sso.callbackHint')}>
                     <Input value={f[k('callback_url')] ?? ''} onChange={set(k('callback_url'))} placeholder={p.default_callback} />
                   </Field>
-                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-zinc-400">
+                  <div className="rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-3 text-xs text-zinc-400">
                     <p className="mb-1">{t('settings.sso.redirectUri', { provider: p.name })}</p>
                     <div className="break-all [&>button]:text-start">
                       <Copyable value={callback} />

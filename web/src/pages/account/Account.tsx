@@ -6,6 +6,7 @@ import { extensionPath, useExtensionRoutes } from '../../extensions/registry'
 import { accountPages } from '../../extensions/slots'
 import { ActivityList } from '../../components/ActivityList'
 import { QrCode } from '../../components/QrCode'
+import { ThemeSwitcher } from '../../components/ThemeSwitcher'
 import {
   Badge,
   Button,
@@ -136,7 +137,23 @@ export function AccountOverview() {
       </Card>
       <TwoFactor />
       <SignInMethods />
+      <Appearance />
     </div>
+  )
+}
+
+/** Light, dark or system theme, kept on this device. */
+function Appearance() {
+  const { t } = useTranslation('account')
+  return (
+    <Card title={t('appearance.title')}>
+      <div className="space-y-4">
+        <p className="text-sm text-zinc-400">{t('appearance.hint')}</p>
+        <div className="flex">
+          <ThemeSwitcher labels />
+        </div>
+      </div>
+    </Card>
   )
 }
 
@@ -157,11 +174,11 @@ function SignInMethods() {
       {!q.data ? (
         <Loading />
       ) : (
-        <ul className="divide-y divide-white/[0.06]">
+        <ul className="divide-y divide-tint/[0.06]">
           {providers.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 py-3">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.05] text-white">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint/[0.05] text-fg">
                   <SsoIcon provider={p.id} className="size-5" />
                 </span>
                 <div className="min-w-0">
@@ -184,7 +201,7 @@ function SignInMethods() {
                 />
               ) : (
                 p.enabled && (
-                  <a href={`/auth/sso/${p.id}?link=1`} className="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.08]">
+                  <a href={`/auth/sso/${p.id}?link=1`} className="rounded-xl border border-tint/10 bg-tint/[0.04] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-tint/[0.08]">
                     {t('sso.link')}
                   </a>
                 )

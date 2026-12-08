@@ -8,10 +8,11 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
+	"github.com/sylphiras/phoenix-panel/internal/theme"
 )
 
-// Phoenix-only settings (branding, sign-in providers, server splitting and
-// node health), stored in phoenix_settings.
+// Phoenix-only settings (branding and theme, sign-in providers, server
+// splitting and node health), stored in phoenix_settings.
 
 // KeyLogoURL is an optional logo shown instead of the default one.
 const KeyLogoURL = "phoenix:branding:logo_url"
@@ -22,6 +23,8 @@ func boolRule() string { return "sometimes|required|in:true,false" }
 func phoenixRules() api.Rules {
 	rules := api.Rules{
 		{Field: KeyLogoURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: theme.KeyFaviconURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: theme.KeyDefaultMode, Rules: "sometimes|required|in:" + strings.Join(theme.Modes, ",")},
 		{Field: sso.KeyLinkByEmail, Rules: boolRule()},
 		{Field: sso.KeyRegister, Rules: boolRule()},
 		{Field: splits.KeyEnabled, Rules: boolRule()},
@@ -35,6 +38,9 @@ func phoenixRules() api.Rules {
 		{Field: nodehealth.KeyEnabled, Rules: boolRule()},
 		{Field: nodehealth.KeyPublic, Rules: boolRule()},
 		{Field: nodehealth.KeyInterval, Rules: "sometimes|required|integer|between:15,3600"},
+	}
+	for _, k := range theme.ColorKeys {
+		rules = append(rules, api.FieldRules{Field: k, Rules: "sometimes|required|string|regex:/^#[0-9a-fA-F]{6}$/"})
 	}
 	for _, p := range sso.Providers {
 		rules = append(rules,
@@ -50,6 +56,13 @@ func phoenixRules() api.Rules {
 func phoenixAttributes() map[string]string {
 	a := map[string]string{
 		KeyLogoURL:             "Logo URL",
+		theme.KeyFaviconURL:    "Favicon URL",
+		theme.KeyDefaultMode:   "Default theme",
+		theme.KeyAccent:        "Accent color",
+		theme.KeyGradientFrom:  "Gradient start",
+		theme.KeyGradientTo:    "Gradient end",
+		theme.KeyDarkBG:        "Dark background",
+		theme.KeyLightBG:       "Light background",
 		sso.KeyLinkByEmail:     "Link accounts by email",
 		sso.KeyRegister:        "Create accounts on first sign-in",
 		splits.KeyEnabled:      "Server splitting",
@@ -119,8 +132,8 @@ func (h *Handler) updatePhoenixSettings(w http.ResponseWriter, r *http.Request) 
 				return fieldError(k, "The "+phoenixAttributes()[k]+" "+err.Error()+".")
 			}
 		}
-		if k == KeyLogoURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "/") {
-			return fieldError(k, "The Logo URL must be a full URL or start with /.")
+		if (k == KeyLogoURL || k == theme.KeyFaviconURL) && !theme.ValidURL(s) {
+			return fieldError(k, "The "+phoenixAttributes()[k]+" must be a full URL or start with /.")
 		}
 	}
 	for k, val := range in {

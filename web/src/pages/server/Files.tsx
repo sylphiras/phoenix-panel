@@ -79,13 +79,13 @@ export function Files() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap items-center gap-1 font-mono text-sm text-zinc-400">
-          <button type="button" className="hover:text-white" onClick={() => open('/')}>
+          <button type="button" className="hover:text-fg" onClick={() => open('/')}>
             /home/container
           </button>
           {crumbs.map((c, i) => (
             <span key={i} className="flex items-center gap-1">
               <span className="text-zinc-600">/</span>
-              <button type="button" className="hover:text-white" onClick={() => open(`/${crumbs.slice(0, i + 1).join('/')}`)}>
+              <button type="button" className="hover:text-fg" onClick={() => open(`/${crumbs.slice(0, i + 1).join('/')}`)}>
                 {c}
               </button>
             </span>
@@ -138,10 +138,10 @@ export function Files() {
         ) : (
           <Table head={['', t('files.name'), t('files.size'), t('files.modified'), '']}>
             {dir !== '/' && (
-              <tr className="hover:bg-white/[0.02]">
+              <tr className="hover:bg-tint/[0.02]">
                 <Td />
                 <Td>
-                  <button type="button" className="text-zinc-400 hover:text-white" onClick={() => open(dir.split('/').slice(0, -1).join('/') || '/')}>
+                  <button type="button" className="text-zinc-400 hover:text-fg" onClick={() => open(dir.split('/').slice(0, -1).join('/') || '/')}>
                     ..
                   </button>
                 </Td>
@@ -151,7 +151,7 @@ export function Files() {
               </tr>
             )}
             {files.map((f) => (
-              <tr key={f.name} className="hover:bg-white/[0.02]">
+              <tr key={f.name} className="hover:bg-tint/[0.02]">
                 <Td className="w-8">
                   <input
                     type="checkbox"

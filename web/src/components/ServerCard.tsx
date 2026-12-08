@@ -33,10 +33,10 @@ export function ServerCard({ server }: { server: Server }) {
   else if (server.is_node_under_maintenance) badge = <Badge tone="amber">{t('server:status.maintenance')}</Badge>
 
   return (
-    <Link to={`/server/${server.identifier}`} className="glass group block rounded-2xl p-5 transition hover:border-ember-500/40 hover:bg-white/[0.05]">
+    <Link to={`/server/${server.identifier}`} className="glass group block rounded-2xl p-5 transition hover:border-ember-500/40 hover:bg-tint/[0.05]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate font-medium text-white group-hover:text-ember-400">{server.name}</h3>
+          <h3 className="truncate font-medium text-fg group-hover:text-ember-400">{server.name}</h3>
           <p className="mt-0.5 truncate font-mono text-xs text-zinc-500">
             {alloc ? `${alloc.ip_alias ?? alloc.ip}:${alloc.port}` : server.identifier}
           </p>

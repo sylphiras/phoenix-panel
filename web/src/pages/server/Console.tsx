@@ -207,7 +207,7 @@ export function Console() {
       </div>
       {c.error && <p className="text-xs text-rose-400">{c.error}</p>}
       <div className="grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-        <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-ink-950">
+        <div className="theme-scope dark flex min-w-0 flex-col overflow-hidden rounded-2xl border border-tint/[0.06] bg-ink-950 text-zinc-200">
           <div
             ref={out}
             style={{ height: fit }}
@@ -222,7 +222,7 @@ export function Console() {
             )}
           </div>
           {can('control.console') && (
-            <form ref={form} onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] px-3 py-1.5 sm:px-4">
+            <form ref={form} onSubmit={submit} className="flex items-center gap-2 border-t border-tint/[0.06] px-3 py-1.5 sm:px-4">
               <span className="font-mono text-ember-500">$</span>
               <input
                 value={command}
@@ -263,7 +263,7 @@ export function Console() {
               </dt>
               <dd className="mt-0.5 truncate text-sm text-zinc-100 tabular-nums">{tile.value}</dd>
               {tile.fill !== undefined && (
-                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-tint/[0.06]">
                   <div className={`h-full rounded-full ${tile.fill > 90 ? 'bg-rose-500' : 'phoenix-gradient'}`} style={{ width: `${tile.fill}%` }} />
                 </div>
               )}
