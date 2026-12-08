@@ -161,7 +161,7 @@ func (m *Mailer) ConfigFor(ctx context.Context) Config {
 // Send renders and delivers a message.
 func (m *Mailer) Send(ctx context.Context, msg *Message) error {
 	cfg := m.ConfigFor(ctx)
-	appName := "Pterodactyl"
+	appName := "Phoenix"
 	if m.AppName != nil {
 		appName = m.AppName(ctx)
 	}

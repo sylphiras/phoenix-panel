@@ -16,7 +16,10 @@ declare global {
 
 export interface SiteConfig {
   name: string
+  logo_url: string
   recaptcha: { enabled: boolean; site_key: string }
+  sso: { id: string; name: string }[]
+  features: { server_splitting: boolean; node_health: boolean; node_health_users: boolean }
 }
 
 let config: Promise<SiteConfig> | undefined

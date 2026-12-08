@@ -29,7 +29,8 @@
     "network": "Network",
     "startup": "Startup",
     "settings": "Settings",
-    "activity": "Activity"
+    "activity": "Activity",
+    "split": "Split"
   },
   "power": {
     "start": "Start",
@@ -203,5 +204,38 @@
     "timeOffset": "Time offset (seconds)",
     "timeOffsetHint": "Wait this long after the previous task before running.",
     "continueOnFailure": "Continue if this task fails"
+  },
+  "split": {
+    "title": "Split this server",
+    "hint": "Move part of this server's memory, disk and CPU into a new server on the same node. You can merge it back later by deleting it.",
+    "name": "Name",
+    "namePlaceholder": "My new server",
+    "egg": "Game",
+    "sameEgg": "same as this server",
+    "memory": "Memory (MB)",
+    "disk": "Disk (MB)",
+    "cpu": "CPU (%)",
+    "databases": "Databases",
+    "backups": "Backups",
+    "range": "Between {{min}} and {{max}}",
+    "upTo": "Up to {{count}}",
+    "cpuUnlimited": "This server has no CPU limit. 0 means no limit for the new server too.",
+    "after": "This server keeps {{memory}} memory, {{disk}} disk and {{cpu}} CPU.",
+    "submit": "Create split",
+    "rules": "Splitting rules",
+    "thisServer": "This server (memory · disk · CPU)",
+    "splitsUsed": "Splits used",
+    "minSize": "Smallest split",
+    "maxSize": "Largest split",
+    "noMax": "No maximum",
+    "rulesHint": "Set by your panel administrator. This server must keep at least the smallest split size for itself.",
+    "children": "Split servers",
+    "noChildren": "No splits yet",
+    "noChildrenBody": "Servers you split off this one show up here.",
+    "created": "Created",
+    "merge": "Merge back",
+    "mergeTitle": "Merge {{name}} back?",
+    "mergeBody": "{{name}} and all of its files and backups will be deleted, and its memory, disk and CPU go back to this server. This cannot be undone.",
+    "childOf": "This server was split off"
   }
 }

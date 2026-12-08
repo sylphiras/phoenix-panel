@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NodeHealth } from '../components/NodeHealth'
 import { ServerCard } from '../components/ServerCard'
 import { Empty, ErrorText, Input, Loading, PageHeader, Pager, Toggle } from '../components/ui'
 import { qs, useQuery, type List } from '../lib/api'
@@ -38,6 +39,7 @@ export function Dashboard() {
         }
       />
       <Slot name="dashboard.before" />
+      <NodeHealth />
       <ErrorText>{q.error?.message}</ErrorText>
       {q.loading && !q.data ? (
         <Loading />

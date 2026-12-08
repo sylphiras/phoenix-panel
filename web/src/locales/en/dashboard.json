@@ -15,5 +15,27 @@
   "serverCount_one": "{{count}} server",
   "serverCount_other": "{{count}} servers",
   "greetingName": "Welcome back, {{name}}",
-  "showAll": "Show everyone's servers"
+  "showAll": "Show everyone's servers",
+  "nodes": {
+    "title": "Node health",
+    "summary": "{{online}} of {{total}} nodes online",
+    "refresh": "Check now",
+    "online": "Online",
+    "offline": "Offline",
+    "maintenance": "Maintenance",
+    "unknown": "Not checked",
+    "uptime24h": "Uptime 24h",
+    "uptime7d": "Uptime 7d",
+    "latency": "Latency",
+    "lastChecked": "Last checked",
+    "memoryUsed": "Memory in use · {{used}} of {{total}}",
+    "cpuUsed": "CPU · {{used}}% of {{threads}} threads",
+    "memoryAllocated": "Memory allocated · {{used}} of {{total}}",
+    "diskAllocated": "Disk allocated · {{used}} of {{total}}",
+    "servers": "{{running}} of {{total}} servers running",
+    "version": "Wings {{version}}",
+    "onlineSince": "Up since {{time}}",
+    "offlineSince": "Last seen {{time}}",
+    "notChecked": "Waiting for the first check"
+  }
 }

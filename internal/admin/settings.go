@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -108,6 +109,8 @@ func settingString(v any) string {
 		return "false"
 	case float64:
 		return strconv.FormatFloat(t, 'f', -1, 64)
+	case json.Number:
+		return t.String()
 	}
 	return ""
 }
@@ -200,8 +203,9 @@ func (h *Handler) updateMail(w http.ResponseWriter, r *http.Request) error {
 // notification to the signed-in admin.
 func (h *Handler) testMail(w http.ResponseWriter, r *http.Request) error {
 	u := auth.FromContext(r.Context()).User
-	msg := &mail.Message{To: u.Email, Subject: "Pterodactyl Test Message", Greeting: "Hello " + u.Name() + "!"}
-	msg.Line("This is a test of the Pterodactyl mail system. You're good to go!")
+	name := h.Settings.Get(r.Context(), "app:name")
+	msg := &mail.Message{To: u.Email, Subject: name + " Test Message", Greeting: "Hello " + u.Name() + "!"}
+	msg.Line("This is a test of the " + name + " mail system. You're good to go!")
 	if err := h.Mailer.Send(r.Context(), msg); err != nil {
 		return api.Display("DisplayException", "Sending the test e-mail failed: "+err.Error())
 	}

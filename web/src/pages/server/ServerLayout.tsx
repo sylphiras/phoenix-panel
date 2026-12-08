@@ -2,7 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation, useParams } from 'react-router'
 import { Badge, ErrorText, Loading, Tabs } from '../../components/ui'
 import { useQuery, type Item } from '../../lib/api'
+import { useSite } from '../../lib/site'
 import type { Server } from '../../lib/types'
+import { useUser } from '../../lib/user'
 import { ServerContext } from './context'
 import { Slot } from '../../extensions/Slot'
 import { extensionPath, useExtensionRoutes } from '../../extensions/registry'
@@ -19,6 +21,8 @@ export function ServerLayout() {
   const extRoutes = useExtensionRoutes('server')
   const base = `/api/client/servers/${id}`
   const q = useQuery<ServerResponse>(base)
+  const site = useSite()
+  const { user } = useUser()
   if (q.error && !q.data) {
     return (
       <div className="mx-auto max-w-6xl space-y-4">
@@ -43,6 +47,7 @@ export function ServerLayout() {
     { to: 'network', label: t('tabs.network'), show: can('allocation.read') },
     { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
     { to: 'settings', label: t('tabs.settings'), show: true },
+    { to: 'split', label: t('tabs.split'), show: !!site?.features.server_splitting && (q.data.meta.is_server_owner || !!user?.admin) },
     { to: 'activity', label: t('tabs.activity'), show: can('activity.read') },
     ...extRoutes
       .filter(({ route }) => route.name)

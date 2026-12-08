@@ -175,6 +175,11 @@ func (h *Handler) serverRoutes(r chi.Router) {
 		r.Delete("/{user}", h.w(h.deleteSubuser))
 	})
 
+	// Phoenix: server splitting.
+	r.Get("/splits", h.w(h.listSplits))
+	r.With(resourceLimit("split", 3, time.Minute)).Post("/splits", h.w(h.storeSplit))
+	r.Delete("/splits/{split}", h.w(h.deleteSplit))
+
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))
 		r.With(resourceLimit("database", 2, time.Minute)).Post("/", h.w(h.storeDatabase))

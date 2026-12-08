@@ -59,5 +59,16 @@
     "added": "Added",
     "deleteTitle": "Remove SSH key",
     "deleteBody": "Remove {{name}}? You will no longer be able to use it for SFTP."
+  },
+  "sso": {
+    "title": "Sign-in methods",
+    "hint": "Link an account to sign in without your password. Your password keeps working.",
+    "link": "Link",
+    "unlink": "Unlink",
+    "linkedAs": "Linked as {{name}}",
+    "notLinked": "Not linked",
+    "linkedDone": "{{provider}} is now linked to your account.",
+    "unlinkTitle": "Unlink {{provider}}?",
+    "unlinkBody": "You will no longer be able to sign in with {{provider}} until you link it again."
   }
 }

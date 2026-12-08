@@ -42,6 +42,7 @@ const Schedules = lazy(() => import('./pages/server/Schedules').then((m) => ({ d
 const ScheduleView = lazy(() => import('./pages/server/Schedules').then((m) => ({ default: m.ScheduleView })))
 const ServerLayout = lazy(() => import('./pages/server/ServerLayout').then((m) => ({ default: m.ServerLayout })))
 const Settings = lazy(() => import('./pages/server/Settings').then((m) => ({ default: m.Settings })))
+const Split = lazy(() => import('./pages/server/Split').then((m) => ({ default: m.Split })))
 const Startup = lazy(() => import('./pages/server/Startup').then((m) => ({ default: m.Startup })))
 const Users = lazy(() => import('./pages/server/Users').then((m) => ({ default: m.Users })))
 
@@ -68,6 +69,7 @@ const router = createBrowserRouter([
           { path: 'network', element: <Network /> },
           { path: 'startup', element: <Startup /> },
           { path: 'settings', element: <Settings /> },
+          { path: 'split', element: <Split /> },
           { path: 'activity', element: <Activity /> },
           { path: 'ext/:ext/*', element: <ExtensionPage area="server" /> },
         ],

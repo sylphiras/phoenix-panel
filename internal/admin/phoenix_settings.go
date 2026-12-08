@@ -1,0 +1,145 @@
+package admin
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/sylphiras/phoenix-panel/internal/api"
+	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
+	"github.com/sylphiras/phoenix-panel/internal/splits"
+	"github.com/sylphiras/phoenix-panel/internal/sso"
+)
+
+// Phoenix-only settings (branding, sign-in providers, server splitting and
+// node health), stored in phoenix_settings.
+
+// KeyLogoURL is an optional logo shown instead of the default one.
+const KeyLogoURL = "phoenix:branding:logo_url"
+
+func boolRule() string { return "sometimes|required|in:true,false" }
+
+// phoenixRules lists every Phoenix setting with its validation rule.
+func phoenixRules() api.Rules {
+	rules := api.Rules{
+		{Field: KeyLogoURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: sso.KeyLinkByEmail, Rules: boolRule()},
+		{Field: sso.KeyRegister, Rules: boolRule()},
+		{Field: splits.KeyEnabled, Rules: boolRule()},
+		{Field: splits.KeyMaxSplits, Rules: "sometimes|required|integer|between:0,100"},
+		{Field: splits.KeyMinMemory, Rules: "sometimes|required|integer|between:0,10000000"},
+		{Field: splits.KeyMinDisk, Rules: "sometimes|required|integer|between:0,100000000"},
+		{Field: splits.KeyMinCPU, Rules: "sometimes|required|integer|between:0,100000"},
+		{Field: splits.KeyMaxMemory, Rules: "sometimes|required|integer|between:0,10000000"},
+		{Field: splits.KeyMaxDisk, Rules: "sometimes|required|integer|between:0,100000000"},
+		{Field: splits.KeyMaxCPU, Rules: "sometimes|required|integer|between:0,100000"},
+		{Field: nodehealth.KeyEnabled, Rules: boolRule()},
+		{Field: nodehealth.KeyPublic, Rules: boolRule()},
+		{Field: nodehealth.KeyInterval, Rules: "sometimes|required|integer|between:15,3600"},
+	}
+	for _, p := range sso.Providers {
+		rules = append(rules,
+			api.FieldRules{Field: sso.Key(p.ID, "enabled"), Rules: boolRule()},
+			api.FieldRules{Field: sso.Key(p.ID, "client_id"), Rules: "sometimes|nullable|string|max:191"},
+			api.FieldRules{Field: sso.Key(p.ID, "client_secret"), Rules: "sometimes|nullable|string|max:500"},
+			api.FieldRules{Field: sso.Key(p.ID, "callback_url"), Rules: "sometimes|nullable|string|max:500"},
+		)
+	}
+	return rules
+}
+
+func phoenixAttributes() map[string]string {
+	a := map[string]string{
+		KeyLogoURL:             "Logo URL",
+		sso.KeyLinkByEmail:     "Link accounts by email",
+		sso.KeyRegister:        "Create accounts on first sign-in",
+		splits.KeyEnabled:      "Server splitting",
+		splits.KeyMaxSplits:    "Splits per server",
+		splits.KeyMinMemory:    "Minimum memory",
+		splits.KeyMinDisk:      "Minimum disk",
+		splits.KeyMinCPU:       "Minimum CPU",
+		splits.KeyMaxMemory:    "Maximum memory",
+		splits.KeyMaxDisk:      "Maximum disk",
+		splits.KeyMaxCPU:       "Maximum CPU",
+		nodehealth.KeyEnabled:  "Node health",
+		nodehealth.KeyPublic:   "Show node status to users",
+		nodehealth.KeyInterval: "Check interval",
+	}
+	for _, p := range sso.Providers {
+		a[sso.Key(p.ID, "enabled")] = p.Name + " sign-in"
+		a[sso.Key(p.ID, "client_id")] = p.Name + " client ID"
+		a[sso.Key(p.ID, "client_secret")] = p.Name + " client secret"
+		a[sso.Key(p.ID, "callback_url")] = p.Name + " callback URL"
+	}
+	return a
+}
+
+func fieldError(field, detail string) error {
+	return api.MergeValidation(nil, []api.ErrorObject{{Code: "ValidationException", Status: "422", Detail: detail,
+		Meta: api.ValidationMeta{SourceField: field, Rule: "url"}}})
+}
+
+func isSecret(key string) bool { return strings.HasSuffix(key, ":client_secret") }
+
+func (h *Handler) getPhoenixSettings(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	values := map[string]any{}
+	secrets := map[string]bool{}
+	for _, rule := range phoenixRules() {
+		v := h.Settings.Get(ctx, rule.Field)
+		if isSecret(rule.Field) {
+			secrets[rule.Field] = v != ""
+			continue
+		}
+		values[rule.Field] = v
+	}
+	type provider struct {
+		ID              string `json:"id"`
+		Name            string `json:"name"`
+		DefaultCallback string `json:"default_callback"`
+	}
+	providers := []provider{}
+	for _, p := range sso.Providers {
+		providers = append(providers, provider{p.ID, p.Name, sso.DefaultCallback(h.Cfg.AppURL, p.ID)})
+	}
+	data(w, map[string]any{"settings": values, "secrets_set": secrets, "providers": providers})
+	return nil
+}
+
+func (h *Handler) updatePhoenixSettings(w http.ResponseWriter, r *http.Request) error {
+	in, err := h.validate(r, phoenixRules(), phoenixAttributes())
+	if err != nil {
+		return err
+	}
+	ctx := r.Context()
+	// Check the URLs before anything is saved.
+	for k, val := range in {
+		s := strings.TrimSpace(settingString(val))
+		if strings.HasSuffix(k, ":callback_url") {
+			if err := sso.ValidateCallback(s); err != nil {
+				return fieldError(k, "The "+phoenixAttributes()[k]+" "+err.Error()+".")
+			}
+		}
+		if k == KeyLogoURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "/") {
+			return fieldError(k, "The Logo URL must be a full URL or start with /.")
+		}
+	}
+	for k, val := range in {
+		s := strings.TrimSpace(settingString(val))
+		if isSecret(k) {
+			// An empty secret keeps the stored one; "!e" clears it.
+			if s == "" {
+				continue
+			}
+			if s == "!e" {
+				s = ""
+			} else if s, err = h.Enc.EncryptString(s); err != nil {
+				return err
+			}
+		}
+		if err := h.Settings.Set(ctx, k, s); err != nil {
+			return err
+		}
+	}
+	api.NoContent(w)
+	return nil
+}
