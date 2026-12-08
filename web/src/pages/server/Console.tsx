@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { stateTone } from '../../components/ServerCard'
-import { Badge, Button, Card, Copyable, Meter } from '../../components/ui'
+import { Badge, Button, Copyable } from '../../components/ui'
 import { api } from '../../lib/api'
 import { bytes, uptime } from '../../lib/format'
 import { useSite } from '../../lib/site'
@@ -125,6 +125,8 @@ export function Console() {
   const [history, setHistory] = useState<string[]>([])
   const [hIndex, setHIndex] = useState(-1)
   const out = useRef<HTMLDivElement>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const fit = useFitHeight(out, form)
 
   useEffect(() => {
     const el = out.current
@@ -144,63 +146,83 @@ export function Console() {
   const s = c.stats
   const state = c.state ?? 'offline'
 
+  const powerButtons =
+    can('control.start') || can('control.stop') || can('control.restart') ? (
+      <>
+        <Button size="sm" variant="primary" disabled={!c.connected || state !== 'offline' || !can('control.start')} onClick={() => power('start')}>
+          {t('power.start')}
+        </Button>
+        <Button size="sm" disabled={!c.connected || state === 'offline' || !can('control.restart')} onClick={() => power('restart')}>
+          {t('power.restart')}
+        </Button>
+        <Button
+          size="sm"
+          variant="danger"
+          disabled={!c.connected || state === 'offline' || !can('control.stop')}
+          onClick={() => power(state === 'stopping' ? 'kill' : 'stop')}
+        >
+          {state === 'stopping' ? t('power.kill') : t('power.stop')}
+        </Button>
+      </>
+    ) : null
+  const pct = (v: number, max: number) => (max > 0 ? Math.min(100, (v / max) * 100) : 0)
+  const mib = 1024 * 1024
+  // Compact stat tiles, like Pterodactyl's console page.
+  const tiles: { label: string; value: ReactNode; limit?: string; fill?: number; side?: boolean }[] = [
+    { label: t('console.address'), value: alloc ? <Copyable value={`${alloc.ip_alias ?? alloc.ip}:${alloc.port}`} /> : '–', side: true },
+    { label: t('console.uptime'), value: s && s.uptime > 0 ? uptime(s.uptime) : '–', side: true },
+    {
+      label: t('stats.cpu'),
+      value: s ? `${s.cpu_absolute.toFixed(1)}%` : '–',
+      limit: server.limits.cpu ? `${server.limits.cpu}%` : '∞',
+      fill: s ? pct(s.cpu_absolute, server.limits.cpu) : undefined,
+    },
+    {
+      label: t('stats.memory'),
+      value: s ? bytes(s.memory_bytes) : '–',
+      limit: server.limits.memory ? bytes(server.limits.memory * mib) : '∞',
+      fill: s ? pct(s.memory_bytes, server.limits.memory * mib) : undefined,
+    },
+    {
+      label: t('stats.disk'),
+      value: s ? bytes(s.disk_bytes) : '–',
+      limit: server.limits.disk ? bytes(server.limits.disk * mib) : '∞',
+      fill: s ? pct(s.disk_bytes, server.limits.disk * mib) : undefined,
+    },
+    { label: t('console.network'), value: s ? `↓ ${bytes(s.network.rx_bytes)}  ↑ ${bytes(s.network.tx_bytes)}` : '–', side: true },
+  ]
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
-            <Badge tone={stateTone(state)}>{t(`state.${state as 'running'}`, { defaultValue: state })}</Badge>
-            {!c.connected && !blocked && <span className="text-xs text-zinc-500">{t('console.connecting')}</span>}
-          </div>
-          {/* Phones get a row of full-width power buttons. */}
-          <div className="flex flex-wrap gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:[&>button]:min-h-11">
-            {can('control.start') || can('control.stop') || can('control.restart') ? (
-              <>
-                <Button size="sm" variant="primary" disabled={!c.connected || state !== 'offline' || !can('control.start')} onClick={() => power('start')}>
-                  {t('power.start')}
-                </Button>
-                <Button size="sm" disabled={!c.connected || state === 'offline' || !can('control.restart')} onClick={() => power('restart')}>
-                  {t('power.restart')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={!c.connected || state === 'offline' || !can('control.stop')}
-                  onClick={() => power(state === 'stopping' ? 'kill' : 'stop')}
-                >
-                  {state === 'stopping' ? t('power.kill') : t('power.stop')}
-                </Button>
-              </>
-            ) : null}
-            <Slot name="server.console.powerButtons" {...slotProps} />
-          </div>
+    <div className="space-y-3 md:space-y-4">
+      {/* Status and power controls in one row, as in Pterodactyl. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Badge tone={stateTone(state)}>{t(`state.${state as 'running'}`, { defaultValue: state })}</Badge>
+          {!c.connected && !blocked && <span className="text-xs text-zinc-500">{t('console.connecting')}</span>}
         </div>
-        {c.error && <p className="text-xs text-rose-400">{c.error}</p>}
-        {/* A compact resource strip above the console on phones; larger screens show the side cards. */}
-        <dl className="grid grid-cols-3 gap-2 text-xs lg:hidden">
-          {[
-            [t('stats.cpu'), s ? `${s.cpu_absolute.toFixed(1)}%` : '–'],
-            [t('stats.memory'), s ? bytes(s.memory_bytes) : '–'],
-            [t('stats.disk'), s ? bytes(s.disk_bytes) : '–'],
-          ].map(([label, value]) => (
-            <div key={label} className="glass rounded-xl px-3 py-2">
-              <dt className="text-zinc-500">{label}</dt>
-              <dd className="mt-0.5 truncate text-sm text-zinc-100 tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-ink-950">
-          <div ref={out} className="h-[45dvh] min-h-64 overflow-y-auto overscroll-contain p-3 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-zinc-300 sm:p-4 sm:text-xs md:h-[28rem]">
+        <div className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+          {powerButtons}
+          <Slot name="server.console.powerButtons" {...slotProps} />
+        </div>
+      </div>
+      {c.error && <p className="text-xs text-rose-400">{c.error}</p>}
+      <div className="grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-ink-950">
+          <div
+            ref={out}
+            style={{ height: fit }}
+            className="min-h-60 overflow-y-auto overscroll-contain p-3 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-zinc-300 sm:p-4 sm:text-xs"
+          >
             {blocked ? (
               <p className="text-zinc-500">{t('console.unavailable')}</p>
             ) : c.lines.length === 0 ? (
               <p className="text-zinc-600">{t('console.empty')}</p>
             ) : (
-              c.lines.map((l, i) => <div key={i}>{l || ' '}</div>)
+              c.lines.map((l, i) => <div key={i}>{l || ' '}</div>)
             )}
           </div>
           {can('control.console') && (
-            <form onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] px-3 py-2 sm:px-4">
+            <form ref={form} onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] px-3 py-1.5 sm:px-4">
               <span className="font-mono text-ember-500">$</span>
               <input
                 value={command}
@@ -224,7 +246,7 @@ export function Console() {
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className="min-w-0 flex-1 bg-transparent py-1.5 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-600 disabled:opacity-50 max-md:py-2.5 max-md:text-base"
+                className="min-w-0 flex-1 bg-transparent py-1.5 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-600 disabled:opacity-50 max-md:py-2 max-md:text-base"
               />
               <Button type="submit" size="sm" variant="primary" disabled={!c.connected || state === 'offline' || !command.trim()} className="md:hidden">
                 {t('console.send')}
@@ -232,42 +254,54 @@ export function Console() {
             </form>
           )}
         </div>
-      </div>
-      <div className="space-y-4">
-        <Card title={t('console.details')} collapsible collapsedOnMobile>
-          <dl className="space-y-3 text-sm">
-            <div>
-              <dt className="text-xs text-zinc-500">{t('console.address')}</dt>
-              <dd className="mt-0.5">{alloc ? <Copyable value={`${alloc.ip_alias ?? alloc.ip}:${alloc.port}`} /> : '–'}</dd>
+        <dl className="grid grid-cols-3 content-start gap-2 max-lg:order-first lg:grid-cols-1">
+          {tiles.map((tile) => (
+            <div key={tile.label} className={`glass min-w-0 rounded-xl px-3 py-2 ${tile.side ? 'max-lg:hidden' : ''}`}>
+              <dt className="flex justify-between gap-2 text-[11px] text-zinc-500">
+                <span>{tile.label}</span>
+                {tile.limit && <span className="truncate max-sm:hidden">/ {tile.limit}</span>}
+              </dt>
+              <dd className="mt-0.5 truncate text-sm text-zinc-100 tabular-nums">{tile.value}</dd>
+              {tile.fill !== undefined && (
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+                  <div className={`h-full rounded-full ${tile.fill > 90 ? 'bg-rose-500' : 'phoenix-gradient'}`} style={{ width: `${tile.fill}%` }} />
+                </div>
+              )}
             </div>
-            <div>
-              <dt className="text-xs text-zinc-500">{t('console.uptime')}</dt>
-              <dd className="mt-0.5 text-zinc-200 tabular-nums">{s && s.uptime > 0 ? uptime(s.uptime) : '–'}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-zinc-500">{t('console.network')}</dt>
-              <dd className="mt-0.5 text-zinc-200 tabular-nums">
-                {s ? `↓ ${bytes(s.network.rx_bytes)}  ↑ ${bytes(s.network.tx_bytes)}` : '–'}
-              </dd>
-            </div>
-          </dl>
-        </Card>
-        <Card title={t('console.resources')} collapsible collapsedOnMobile>
-          <div className="space-y-4">
-            <Meter
-              label={`${t('stats.cpu')} ${s ? `${s.cpu_absolute.toFixed(1)}%` : ''}`}
-              value={s?.cpu_absolute ?? 0}
-              max={server.limits.cpu}
-            />
-            <Meter
-              label={`${t('stats.memory')} ${s ? bytes(s.memory_bytes) : ''}`}
-              value={s?.memory_bytes ?? 0}
-              max={server.limits.memory * 1024 * 1024}
-            />
-            <Meter label={`${t('stats.disk')} ${s ? bytes(s.disk_bytes) : ''}`} value={s?.disk_bytes ?? 0} max={server.limits.disk * 1024 * 1024} />
-          </div>
-        </Card>
+          ))}
+        </dl>
       </div>
     </div>
   )
+}
+
+
+/**
+ * Sizes the console output so the console, including its command line, ends
+ * at the bottom of the window (above the phone nav bar), however tall the
+ * screen is. Undefined until measured.
+ */
+function useFitHeight(el: RefObject<HTMLElement | null>, below: RefObject<HTMLElement | null>) {
+  const [height, setHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const measure = () => {
+      const node = el.current
+      if (!node) return
+      const main = node.closest('main')
+      const pad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0
+      const top = node.getBoundingClientRect().top + window.scrollY
+      const extra = (below.current?.offsetHeight ?? 0) + Math.min(pad, 96) + 2
+      setHeight(Math.max(240, Math.round(window.innerHeight - top - extra)))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    // Content above the console (banners, slots) can move it down.
+    const ro = new ResizeObserver(measure)
+    ro.observe(document.body)
+    return () => {
+      window.removeEventListener('resize', measure)
+      ro.disconnect()
+    }
+  }, [el, below])
+  return height
 }

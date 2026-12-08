@@ -410,18 +410,16 @@ function MobileTabs({ items }: { items: TabItem[] }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
   return (
-    <div className="mb-5 md:hidden">
+    <div className="mb-3 md:hidden">
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-label={`${t('nav.sections')}: ${current?.label ?? items[0]?.label ?? ''}`}
         onClick={() => setOpen(true)}
-        className="glass flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-start"
+        className="glass flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-4 text-start"
       >
-        <span className="min-w-0">
-          <span className="block text-[11px] tracking-wide text-zinc-500 uppercase">{t('nav.sections')}</span>
-          <span className="block truncate text-sm font-medium text-white">{current?.label ?? items[0]?.label}</span>
-        </span>
+        <span className="min-w-0 truncate text-sm font-medium text-white">{current?.label ?? items[0]?.label}</span>
         <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-zinc-400" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" />
         </svg>

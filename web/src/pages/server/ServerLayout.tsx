@@ -65,13 +65,15 @@ export function ServerLayout() {
   return (
     <ServerContext.Provider value={{ server, permissions, isOwner: q.data.meta.is_server_owner, reload: q.reload, base }}>
       <div className="mx-auto max-w-6xl">
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Link to="/" className="text-sm text-zinc-500 hover:text-zinc-300 max-sm:w-full max-sm:py-1">
-            <span className="sm:hidden">← </span>
-            {t('servers')}
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 md:mb-4">
+          <Link to="/" aria-label={t('servers')} className="text-sm text-zinc-500 hover:text-zinc-300 max-sm:-ms-2 max-sm:flex max-sm:size-9 max-sm:items-center max-sm:justify-center max-sm:text-lg">
+            <span className="sm:hidden" aria-hidden>
+              ←
+            </span>
+            <span className="max-sm:hidden">{t('servers')}</span>
           </Link>
           <span className="text-zinc-600 max-sm:hidden">/</span>
-          <h1 className="min-w-0 truncate text-xl font-semibold text-white">{server.name}</h1>
+          <h1 className="min-w-0 truncate text-lg font-semibold text-white md:text-xl">{server.name}</h1>
           {server.is_suspended && <Badge tone="red">{t('status.suspended')}</Badge>}
           {server.is_installing && <Badge tone="amber">{t('status.installing')}</Badge>}
           {server.is_transferring && <Badge tone="amber">{t('status.transferring')}</Badge>}
