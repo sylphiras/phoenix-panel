@@ -5,10 +5,7 @@
 nicer to look at, and simple to install, while staying compatible with what
 you already run.
 
-> **Status: early development.** This is the foundation milestone. The
-> database layer and UI shell are in place; authentication and the
-> Pterodactyl APIs come next. Do not use it in production yet.
-
+> **Status: early development.** 
 ![Dashboard](docs/screenshots/dashboard.png)
 
 ## Goals
