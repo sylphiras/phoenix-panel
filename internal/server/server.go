@@ -15,6 +15,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/sylphiras/phoenix-panel/internal/activity"
+	"github.com/sylphiras/phoenix-panel/internal/admin"
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/application"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
@@ -54,6 +55,7 @@ type Server struct {
 	notify    *notify.Notifier
 	schedules *schedules.Runner
 	backups   *backups.Service
+	mailer    *mail.Mailer
 }
 
 // New creates a Server. db may be nil in tests, which disables the APIs that
@@ -78,8 +80,8 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 		Secure: cfg.SessionSecure, SameSite: cfg.SessionSameSite}
 	s.auth = &auth.Authenticator{DB: db, Encrypter: enc, Settings: s.settings, Sessions: session.Resolver}
 	appName := func(ctx context.Context) string { return s.settings.Get(ctx, "app:name") }
-	s.notify = &notify.Notifier{DB: db, AppURL: cfg.AppURL, AppName: appName,
-		Mailer: &mail.Mailer{Settings: s.settings, Enc: enc, Log: log, AppName: appName, AppURL: cfg.AppURL}}
+	s.mailer = &mail.Mailer{Settings: s.settings, Enc: enc, Log: log, AppName: appName, AppURL: cfg.AppURL}
+	s.notify = &notify.Notifier{DB: db, AppURL: cfg.AppURL, AppName: appName, Mailer: s.mailer}
 	users.Revoke = s.revokeUser
 	loc := time.UTC
 	if l, err := time.LoadLocation(cfg.Timezone); err == nil && cfg.Timezone != "" {
@@ -176,6 +178,13 @@ func (s *Server) Routes() http.Handler {
 		r.Route("/phoenix", func(r chi.Router) {
 			r.Get("/health", s.health)
 			r.Get("/meta", s.meta)
+			if s.auth != nil {
+				adm := &admin.Handler{DB: s.db, Enc: s.enc, Log: s.log, Cfg: s.cfg, Settings: s.settings, Mailer: s.mailer, Wings: s.wings}
+				r.Route("/admin", func(r chi.Router) {
+					r.Use(s.statefulSession, s.auth.Middleware, admin.RequireSessionOrApplicationKey, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
+					adm.Routes(r)
+				})
+			}
 		})
 
 		if s.auth != nil {

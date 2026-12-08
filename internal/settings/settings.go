@@ -28,13 +28,14 @@ func New(db *sqlx.DB) *Store { return &Store{db: db, ttl: 15 * time.Second} }
 // envFallback maps setting keys to the environment variables Pterodactyl's
 // config files read them from.
 var envFallback = map[string]string{
-	"app:name":                      "APP_NAME",
-	"app:locale":                    "APP_LOCALE",
-	"recaptcha:enabled":             "RECAPTCHA_ENABLED",
-	"recaptcha:secret_key":          "RECAPTCHA_SECRET_KEY",
-	"recaptcha:website_key":         "RECAPTCHA_WEBSITE_KEY",
-	"pterodactyl:guzzle:timeout":    "GUZZLE_TIMEOUT",
-	"pterodactyl:auth:2fa_required": "APP_2FA_REQUIRED",
+	"app:name":                                            "APP_NAME",
+	"app:locale":                                          "APP_LOCALE",
+	"recaptcha:enabled":                                   "RECAPTCHA_ENABLED",
+	"recaptcha:secret_key":                                "RECAPTCHA_SECRET_KEY",
+	"recaptcha:website_key":                               "RECAPTCHA_WEBSITE_KEY",
+	"pterodactyl:guzzle:timeout":                          "GUZZLE_TIMEOUT",
+	"pterodactyl:guzzle:connect_timeout":                  "GUZZLE_CONNECT_TIMEOUT",
+	"pterodactyl:auth:2fa_required":                       "APP_2FA_REQUIRED",
 	"pterodactyl:client_features:allocations:enabled":     "PTERODACTYL_CLIENT_ALLOCATIONS_ENABLED",
 	"pterodactyl:client_features:allocations:range_start": "PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_START",
 	"pterodactyl:client_features:allocations:range_end":   "PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_END",
@@ -42,13 +43,14 @@ var envFallback = map[string]string{
 
 // Defaults from Pterodactyl's config files.
 var defaults = map[string]string{
-	"app:name":                      "Pterodactyl",
-	"app:locale":                    "en",
-	"recaptcha:enabled":             "true",
-	"recaptcha:secret_key":          "6LcJcjwUAAAAALOcDJqAEYKTDhwELCkzUkNDQ0J5",
-	"recaptcha:website_key":         "6LcJcjwUAAAAAO_Xqjrtj9wWufUpYRnK6BW8lnfn",
-	"pterodactyl:guzzle:timeout":    "15",
-	"pterodactyl:auth:2fa_required": "0",
+	"app:name":                                        "Pterodactyl",
+	"app:locale":                                      "en",
+	"recaptcha:enabled":                               "true",
+	"recaptcha:secret_key":                            "6LcJcjwUAAAAALOcDJqAEYKTDhwELCkzUkNDQ0J5",
+	"recaptcha:website_key":                           "6LcJcjwUAAAAAO_Xqjrtj9wWufUpYRnK6BW8lnfn",
+	"pterodactyl:guzzle:timeout":                      "15",
+	"pterodactyl:guzzle:connect_timeout":              "5",
+	"pterodactyl:auth:2fa_required":                   "0",
 	"pterodactyl:client_features:allocations:enabled": "false",
 }
 

@@ -29,6 +29,9 @@ type Config struct {
 	AppName  string
 	Timezone string
 	Locale   string
+	// ServiceAuthor is APP_SERVICE_AUTHOR, the author of nests and eggs
+	// created in the panel.
+	ServiceAuthor string
 
 	DB DBConfig
 
@@ -111,11 +114,12 @@ func Load(envFile string) (*Config, error) {
 	}
 
 	cfg := &Config{
-		AppKey:   os.Getenv("APP_KEY"),
-		AppURL:   strings.TrimRight(get("APP_URL", "http://localhost"), "/"),
-		AppName:  get("APP_NAME", "Phoenix"),
-		Timezone: get("APP_TIMEZONE", "UTC"),
-		Locale:   get("APP_LOCALE", "en"),
+		AppKey:        os.Getenv("APP_KEY"),
+		AppURL:        strings.TrimRight(get("APP_URL", "http://localhost"), "/"),
+		AppName:       get("APP_NAME", "Phoenix"),
+		Timezone:      get("APP_TIMEZONE", "UTC"),
+		Locale:        get("APP_LOCALE", "en"),
+		ServiceAuthor: get("APP_SERVICE_AUTHOR", "unknown@unknown.com"),
 		DB: DBConfig{
 			Host:     get("DB_HOST", "127.0.0.1"),
 			Port:     port,
