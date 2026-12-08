@@ -1,0 +1,10 @@
+/bin/
+.env
+*.log
+node_modules/
+web/dist/
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
+.DS_Store
+.idea/
+.vscode/

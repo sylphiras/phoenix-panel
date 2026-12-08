@@ -1,0 +1,17 @@
+{
+  "greeting": "Welcome back",
+  "subtitle": "Here is what is happening across your servers.",
+  "search": "Search servers…",
+  "stats": {
+    "servers": "Servers",
+    "online": "Online",
+    "memory": "Memory in use",
+    "nodes": "Nodes"
+  },
+  "empty": {
+    "title": "No servers yet",
+    "body": "Servers you own or have been invited to will show up here."
+  },
+  "serverCount_one": "{{count}} server",
+  "serverCount_other": "{{count}} servers"
+}

@@ -1,0 +1,30 @@
+{
+  "appName": "Phoenix",
+  "tagline": "Game server management, reborn.",
+  "nav": {
+    "dashboard": "Dashboard",
+    "servers": "Servers",
+    "account": "Account",
+    "admin": "Admin",
+    "signOut": "Sign out"
+  },
+  "language": {
+    "label": "Language"
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "starting": "Starting",
+    "stopping": "Stopping",
+    "checking": "Checking…",
+    "panelHealthy": "Panel healthy",
+    "panelDegraded": "Panel degraded",
+    "panelUnreachable": "Panel unreachable"
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you were looking for does not exist.",
+    "backHome": "Back to dashboard",
+    "generic": "Something went wrong. Please try again."
+  }
+}
