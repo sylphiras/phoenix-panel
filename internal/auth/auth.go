@@ -1,0 +1,307 @@
+// Package auth authenticates API requests the way Pterodactyl does with
+// Laravel Sanctum: "Authorization: Bearer <identifier><token>" API keys, or
+// the panel session cookie for the web UI.
+package auth
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jmoiron/sqlx"
+
+	"github.com/sylphiras/phoenix-panel/internal/api"
+	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
+	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/settings"
+)
+
+// Principal is the authenticated caller.
+type Principal struct {
+	User *models.User
+	// Key is the API key used, or nil for a session (Sanctum TransientToken).
+	Key *models.APIKey
+}
+
+type ctxKey struct{}
+
+// FromContext returns the authenticated principal, or nil.
+func FromContext(ctx context.Context) *Principal {
+	p, _ := ctx.Value(ctxKey{}).(*Principal)
+	return p
+}
+
+// WithPrincipal stores p in the context.
+func WithPrincipal(ctx context.Context, p *Principal) context.Context {
+	return context.WithValue(ctx, ctxKey{}, p)
+}
+
+// SessionResolver looks up the user of a session cookie. It is provided by
+// the session package so the API does not depend on it directly.
+type SessionResolver func(r *http.Request) (*models.User, error)
+
+// Authenticator implements the "api" middleware group of Pterodactyl.
+type Authenticator struct {
+	DB        *sqlx.DB
+	Encrypter *laravel.Encrypter
+	Settings  *settings.Store
+	Sessions  SessionResolver
+	Now       func() time.Time
+}
+
+const (
+	identifierLength = 16
+	// 2FA enforcement levels (settings pterodactyl:auth:2fa_required).
+	twoFactorNone  = "0"
+	twoFactorAdmin = "1"
+)
+
+// Middleware authenticates the request and enforces 2FA requirements and the
+// key's allowed IPs. Unauthenticated requests get a 401.
+func (a *Authenticator) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p, err := a.authenticate(r)
+		if err != nil {
+			api.WriteError(w, r, nil, err)
+			return
+		}
+		if p == nil {
+			api.WriteError(w, r, nil, api.ErrUnauthenticated)
+			return
+		}
+		if err := a.checkTwoFactor(r.Context(), p.User); err != nil {
+			api.WriteError(w, r, nil, err)
+			return
+		}
+		if err := checkIP(r, p.Key); err != nil {
+			api.WriteError(w, r, nil, err)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
+	})
+}
+
+func (a *Authenticator) now() time.Time {
+	if a.Now != nil {
+		return a.Now()
+	}
+	return time.Now()
+}
+
+func (a *Authenticator) authenticate(r *http.Request) (*Principal, error) {
+	// Stateful (cookie) requests from the panel UI.
+	if a.Sessions != nil {
+		if u, err := a.Sessions(r); err != nil {
+			return nil, err
+		} else if u != nil {
+			return &Principal{User: u}, nil
+		}
+	}
+
+	header := r.Header.Get("Authorization")
+	if !strings.HasPrefix(header, "Bearer ") {
+		return nil, nil
+	}
+	token := strings.TrimSpace(header[len("Bearer "):])
+	if len(token) <= identifierLength {
+		return nil, nil
+	}
+	key, err := a.FindKey(r.Context(), token)
+	if err != nil || key == nil {
+		return nil, err
+	}
+	if key.ExpiresAt != nil && key.ExpiresAt.Before(a.now()) {
+		return nil, nil
+	}
+	var user models.User
+	if err := a.DB.GetContext(r.Context(), &user, "SELECT * FROM users WHERE id = ?", key.UserID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	now := a.now().UTC()
+	if _, err := a.DB.ExecContext(r.Context(), "UPDATE api_keys SET last_used_at = ?, updated_at = ? WHERE id = ?", now, now, key.ID); err != nil {
+		return nil, err
+	}
+	key.LastUsedAt = &now
+	return &Principal{User: &user, Key: key}, nil
+}
+
+// FindKey mirrors ApiKey::findToken: the first 16 characters are the
+// identifier, the rest must equal the decrypted stored token.
+func (a *Authenticator) FindKey(ctx context.Context, token string) (*models.APIKey, error) {
+	identifier, secret := token[:identifierLength], token[identifierLength:]
+	var key models.APIKey
+	err := a.DB.GetContext(ctx, &key, "SELECT * FROM api_keys WHERE identifier = ? LIMIT 1", identifier)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	plain, err := a.Encrypter.DecryptString(key.Token)
+	if err != nil || plain != secret {
+		return nil, nil
+	}
+	return &key, nil
+}
+
+func (a *Authenticator) checkTwoFactor(ctx context.Context, u *models.User) error {
+	level := twoFactorNone
+	if a.Settings != nil {
+		level = a.Settings.Get(ctx, "pterodactyl:auth:2fa_required")
+	}
+	if level == twoFactorNone || level == "" || level == "false" || u.UseTotp {
+		return nil
+	}
+	if level == twoFactorAdmin && !u.RootAdmin {
+		return nil
+	}
+	return api.ErrTwoFactorNeeded
+}
+
+// checkIP mirrors AuthenticateIPAccess.
+func checkIP(r *http.Request, key *models.APIKey) error {
+	if key == nil || key.AllowedIPs == nil {
+		return nil
+	}
+	var allowed []string
+	if err := json.Unmarshal([]byte(*key.AllowedIPs), &allowed); err != nil || len(allowed) == 0 {
+		return nil
+	}
+	ip := net.ParseIP(ClientIP(r))
+	for _, entry := range allowed {
+		if strings.Contains(entry, "/") {
+			if _, n, err := net.ParseCIDR(entry); err == nil && ip != nil && n.Contains(ip) {
+				return nil
+			}
+			continue
+		}
+		if e := net.ParseIP(entry); e != nil && ip != nil && e.Equal(ip) {
+			return nil
+		}
+	}
+	return api.Forbidden("This IP address (" + ClientIP(r) + ") does not have permission to access the API using these credentials.")
+}
+
+// ClientIP returns the request IP (RealIP middleware already applied).
+func ClientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// RequireAdmin is AuthenticateApplicationUser: only root admins may use the
+// Application API.
+func RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := FromContext(r.Context())
+		if p == nil || !p.User.RootAdmin {
+			api.WriteError(w, r, nil, api.Forbidden("This account does not have permission to access the API."))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// RequireClientKey is RequireClientApiKey: application keys cannot be used
+// on the Client API.
+func RequireClientKey(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := FromContext(r.Context())
+		if p != nil && p.Key != nil && p.Key.KeyType == models.APIKeyTypeApplication {
+			api.WriteError(w, r, nil, api.Forbidden("You are attempting to use an application API key on an endpoint that requires a client API key."))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Admin ACL resources (AdminAcl::RESOURCE_*).
+const (
+	ResourceServers         = "servers"
+	ResourceNodes           = "nodes"
+	ResourceAllocations     = "allocations"
+	ResourceUsers           = "users"
+	ResourceLocations       = "locations"
+	ResourceNests           = "nests"
+	ResourceEggs            = "eggs"
+	ResourceDatabaseHosts   = "database_hosts"
+	ResourceServerDatabases = "server_databases"
+)
+
+// Permission levels.
+const (
+	Read  = 1
+	Write = 2
+)
+
+func (p *Principal) keyPermission(resource string) uint8 {
+	k := p.Key
+	switch resource {
+	case ResourceServers:
+		return k.RServers
+	case ResourceNodes:
+		return k.RNodes
+	case ResourceAllocations:
+		return k.RAllocations
+	case ResourceUsers:
+		return k.RUsers
+	case ResourceLocations:
+		return k.RLocations
+	case ResourceNests:
+		return k.RNests
+	case ResourceEggs:
+		return k.REggs
+	case ResourceDatabaseHosts:
+		return k.RDatabaseHosts
+	case ResourceServerDatabases:
+		return k.RServerDatabases
+	}
+	return 0
+}
+
+// CanRequest mirrors ApplicationApiRequest::authorize: sessions and client
+// (account) keys of admins pass, application keys need the r_* permission.
+func (p *Principal) CanRequest(resource string, action int) bool {
+	if p.Key == nil || p.Key.KeyType == models.APIKeyTypeAccount {
+		return true
+	}
+	return int(p.keyPermission(resource))&action != 0
+}
+
+// CanInclude mirrors BaseTransformer::authorize, used for ?include=.
+// Note that, as in Pterodactyl, session requests may not include relations.
+func (p *Principal) CanInclude(resource string) bool {
+	if p.Key == nil {
+		return false
+	}
+	switch p.Key.KeyType {
+	case models.APIKeyTypeAccount:
+		return p.User.RootAdmin
+	case models.APIKeyTypeApplication:
+		return int(p.keyPermission(resource))&Read != 0
+	}
+	return false
+}
+
+// Authorize returns 403 "This action is unauthorized." when the principal
+// lacks the permission.
+func Authorize(r *http.Request, resource string, action int) error {
+	p := FromContext(r.Context())
+	if p == nil {
+		return api.ErrUnauthenticated
+	}
+	if !p.CanRequest(resource, action) {
+		return api.ErrUnauthorized
+	}
+	return nil
+}

@@ -65,17 +65,18 @@ func (j JSON) Decode(v any) error {
 	return json.Unmarshal(j, v)
 }
 
-// Morph types used by Pterodactyl in polymorphic columns such as
-// activity_logs.actor_type and activity_log_subjects.subject_type.
+// Morph types from Pterodactyl's enforced morph map, used in polymorphic
+// columns such as activity_logs.actor_type and activity_log_subjects.subject_type.
 const (
-	MorphUser       = `Pterodactyl\Models\User`
-	MorphServer     = `Pterodactyl\Models\Server`
-	MorphBackup     = `Pterodactyl\Models\Backup`
-	MorphDatabase   = `Pterodactyl\Models\Database`
-	MorphSchedule   = `Pterodactyl\Models\Schedule`
-	MorphTask       = `Pterodactyl\Models\Task`
-	MorphAllocation = `Pterodactyl\Models\Allocation`
-	MorphSubuser    = `Pterodactyl\Models\Subuser`
-	MorphApiKey     = `Pterodactyl\Models\ApiKey`
-	MorphUserSSHKey = `Pterodactyl\Models\UserSSHKey`
+	MorphAllocation  = "allocation"
+	MorphAPIKey      = "api_key"
+	MorphBackup      = "backup"
+	MorphDatabase    = "database"
+	MorphEgg         = "egg"
+	MorphEggVariable = "egg_variable"
+	MorphSchedule    = "schedule"
+	MorphServer      = "server"
+	MorphSSHKey      = "ssh_key"
+	MorphTask        = "task"
+	MorphUser        = "user"
 )

@@ -69,7 +69,7 @@ you already run.
 
 ## Development
 
-Requirements: Go 1.25+, Node.js 22+, and a MySQL or MariaDB server.
+Requirements: Go 1.26+, Node.js 22+, and a MySQL or MariaDB server.
 
 ```bash
 cp .env.example .env          # then fill in DB_* (and APP_KEY for an existing install)

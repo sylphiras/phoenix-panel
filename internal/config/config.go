@@ -33,6 +33,18 @@ type Config struct {
 
 	// Listen is the address the HTTP server binds to.
 	Listen string
+
+	// Env is APP_ENV. Outside "production" TLS certificates of Wings are not
+	// verified, as in Pterodactyl.
+	Env string
+
+	// Feature flags from Pterodactyl's config/pterodactyl.php.
+	ClientDatabasesEnabled     bool
+	ClientDatabasesAllowRandom bool
+	ScheduleTaskLimit          int
+	ClientRateLimit            int
+	ApplicationRateLimit       int
+	BackupDriver               string
 }
 
 // DBConfig holds MySQL/MariaDB connection settings.
@@ -43,6 +55,8 @@ type DBConfig struct {
 	Username string
 	Password string
 	Socket   string
+	// Timezone is APP_TIMEZONE: Laravel writes timestamps in this zone.
+	Timezone string
 }
 
 // Load reads configuration from the given .env file (if it exists) and the
@@ -73,8 +87,16 @@ func Load(envFile string) (*Config, error) {
 			Password: os.Getenv("DB_PASSWORD"),
 			Socket:   os.Getenv("DB_SOCKET"),
 		},
-		Listen: get("PHOENIX_LISTEN", ":8080"),
+		Listen:                     get("PHOENIX_LISTEN", ":8080"),
+		Env:                        get("APP_ENV", "production"),
+		ClientDatabasesEnabled:     envBool("PTERODACTYL_CLIENT_DATABASES_ENABLED", true),
+		ClientDatabasesAllowRandom: envBool("PTERODACTYL_CLIENT_DATABASES_ALLOW_RANDOM", true),
+		ScheduleTaskLimit:          envInt("PTERODACTYL_PER_SCHEDULE_TASK_LIMIT", 10),
+		ClientRateLimit:            envInt("APP_API_CLIENT_RATELIMIT", 256),
+		ApplicationRateLimit:       envInt("APP_API_APPLICATION_RATELIMIT", 256),
+		BackupDriver:               get("APP_BACKUP_DRIVER", "wings"),
 	}
+	cfg.DB.Timezone = cfg.Timezone
 
 	if _, err := url.Parse(cfg.AppURL); err != nil {
 		return nil, fmt.Errorf("APP_URL is not a valid URL: %w", err)
@@ -99,6 +121,11 @@ func (d DBConfig) DSN(multiStatements bool) string {
 	// Pterodactyl stores timestamps in UTC.
 	c.ParseTime = true
 	c.Loc = time.UTC
+	if d.Timezone != "" {
+		if loc, err := time.LoadLocation(d.Timezone); err == nil {
+			c.Loc = loc
+		}
+	}
 	c.Collation = "utf8mb4_unicode_ci"
 	c.MultiStatements = multiStatements
 	return c.FormatDSN()
@@ -107,6 +134,25 @@ func (d DBConfig) DSN(multiStatements bool) string {
 func get(key, fallback string) string {
 	if v, ok := os.LookupEnv(key); ok && v != "" {
 		return v
+	}
+	return fallback
+}
+
+func envBool(key string, fallback bool) bool {
+	v, ok := os.LookupEnv(key)
+	if !ok || v == "" {
+		return fallback
+	}
+	switch strings.ToLower(v) {
+	case "1", "true", "(true)", "on", "yes":
+		return true
+	}
+	return false
+}
+
+func envInt(key string, fallback int) int {
+	if n, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return n
 	}
 	return fallback
 }

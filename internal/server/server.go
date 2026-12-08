@@ -3,15 +3,27 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/sylphiras/phoenix-panel/internal/activity"
+	"github.com/sylphiras/phoenix-panel/internal/api"
+	"github.com/sylphiras/phoenix-panel/internal/application"
+	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/config"
+	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
+	"github.com/sylphiras/phoenix-panel/internal/databases"
+	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/settings"
+	"github.com/sylphiras/phoenix-panel/internal/users"
+	"github.com/sylphiras/phoenix-panel/internal/wings"
 	"github.com/sylphiras/phoenix-panel/internal/version"
 	"github.com/sylphiras/phoenix-panel/internal/webui"
 )
@@ -21,11 +33,70 @@ type Server struct {
 	cfg *config.Config
 	db  *sqlx.DB
 	log *slog.Logger
+
+	enc       *laravel.Encrypter
+	settings  *settings.Store
+	wings     *wings.Client
+	activity  *activity.Logger
+	databases *databases.Manager
+	auth      *auth.Authenticator
 }
 
-// New creates a Server. db may be nil in tests.
+// New creates a Server. db may be nil in tests, which disables the APIs that
+// need it.
 func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
-	return &Server{cfg: cfg, db: db, log: log}
+	s := &Server{cfg: cfg, db: db, log: log}
+	if db == nil {
+		return s
+	}
+	enc, err := laravel.New(cfg.AppKey)
+	if err != nil {
+		log.Error("APP_KEY is invalid; the APIs are disabled until it is set", "error", err)
+		return s
+	}
+	s.enc = enc
+	users.AppKey = cfg.AppKey
+	s.settings = settings.New(db)
+	s.wings = &wings.Client{Enc: enc, InsecureTLS: cfg.Env != "production"}
+	s.activity = &activity.Logger{DB: db}
+	s.databases = &databases.Manager{DB: db, Enc: enc, Enabled: cfg.ClientDatabasesEnabled, AllowRandom: cfg.ClientDatabasesAllowRandom}
+	s.auth = &auth.Authenticator{DB: db, Encrypter: enc, Settings: s.settings}
+	users.Revoke = s.revokeUser
+	return s
+}
+
+// revokeUser disconnects a user from websockets and SFTP on every node that
+// hosts a server they can access (RevocationListener).
+func (s *Server) revokeUser(ctx context.Context, userID uint32) {
+	var uuid string
+	if err := s.db.GetContext(ctx, &uuid, "SELECT uuid FROM users WHERE id = ?", userID); err != nil {
+		return
+	}
+	var nodeList []models.Node
+	if err := s.db.SelectContext(ctx, &nodeList, `SELECT DISTINCT nodes.* FROM nodes WHERE nodes.id IN (
+		SELECT servers.node_id FROM servers LEFT JOIN subusers ON subusers.server_id = servers.id
+		WHERE servers.owner_id = ? OR subusers.user_id = ?)`, userID, userID); err != nil {
+		return
+	}
+	for i := range nodeList {
+		n := nodeList[i]
+		go func() {
+			c, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if err := s.wings.DeauthorizeUser(c, &n, uuid, nil); err != nil {
+				s.log.Warn("revoking user access on node failed", "node", n.ID, "error", err)
+			}
+		}()
+	}
+}
+
+func (s *Server) rateLimiter(limit int) *api.RateLimiter {
+	return &api.RateLimiter{Limit: limit, Period: time.Minute, Key: func(r *http.Request) string {
+		if p := auth.FromContext(r.Context()); p != nil {
+			return p.User.UUID
+		}
+		return auth.ClientIP(r)
+	}}
 }
 
 // Routes returns the root HTTP handler.
@@ -52,16 +123,28 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/meta", s.meta)
 		})
 
-		// Compatibility APIs arrive in the next milestone.
+		if s.auth != nil {
+			app := &application.Handler{
+				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Cfg: s.cfg,
+				Wings: s.wings, Databases: s.databases,
+			}
+			r.Route("/application", func(r chi.Router) {
+				r.Use(s.auth.Middleware, auth.RequireAdmin, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
+				app.Routes(r)
+			})
+		}
 		notYet := func(w http.ResponseWriter, _ *http.Request) {
 			writeError(w, http.StatusNotImplemented, "NotImplementedHttpException", "This endpoint is not implemented in Phoenix yet.")
 		}
-		r.HandleFunc("/application/*", notYet)
 		r.HandleFunc("/client/*", notYet)
 		r.HandleFunc("/remote/*", notYet)
 
-		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
-			writeError(w, http.StatusNotFound, "NotFoundHttpException", "The requested resource could not be found on the server.")
+		r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+			api.WriteError(w, r, nil, api.RouteNotFound(r.URL.Path))
+		})
+		r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+			api.WriteError(w, r, nil, api.NewError(http.StatusMethodNotAllowed, "MethodNotAllowedHttpException",
+				fmt.Sprintf("The %s method is not supported for route %s.", r.Method, strings.TrimPrefix(r.URL.Path, "/"))))
 		})
 	})
 
