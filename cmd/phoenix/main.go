@@ -3,6 +3,9 @@
 //	phoenix serve     start the web server (runs pending migrations first)
 //	phoenix migrate   create or adopt the database schema and exit
 //	phoenix version   print the version
+//
+// plus the management commands in commands.go (user:make, environment:setup
+// and so on; Pterodactyl's "p:" prefix is accepted too). Run `phoenix help`.
 package main
 
 import (
@@ -37,7 +40,16 @@ func run(args []string) error {
 	envFile := fs.String("env", ".env", "path to the .env file (a Pterodactyl .env works as is)")
 	debug := fs.Bool("debug", false, "enable debug logging")
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "Usage: phoenix [flags] <serve|migrate|version>")
+		w := fs.Output()
+		fmt.Fprintln(w, "Usage: phoenix [-env file] <command> [command flags]")
+		fmt.Fprintln(w, "\nCommands:")
+		fmt.Fprintf(w, "  %-22s %s\n", "serve", "run migrations and start the web server")
+		fmt.Fprintf(w, "  %-22s %s\n", "migrate", "create or adopt the database schema")
+		fmt.Fprintf(w, "  %-22s %s\n", "version", "print the version")
+		for _, c := range commands {
+			fmt.Fprintf(w, "  %-22s %s\n", c.name, c.help)
+		}
+		fmt.Fprintln(w, "\nRun `phoenix <command> -h` for a command's flags.\n\nGlobal flags:")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -53,7 +65,13 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if c := findCommand(fs.Arg(0)); c != nil {
+		return c.run(ctx, &globals{envFile: *envFile}, fs.Args()[1:])
+	}
 	switch cmd := fs.Arg(0); cmd {
+	case "help", "-h", "--help":
+		fs.Usage()
+		return nil
 	case "version":
 		fmt.Printf("phoenix %s (%s)\n", version.Version, version.Commit)
 		return nil
