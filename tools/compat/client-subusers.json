@@ -1,0 +1,231 @@
+[
+ {
+  "scenario": "manage subusers",
+  "normalize": [
+   "uuid",
+   "username",
+   "identifier",
+   "image",
+   "created_at"
+  ],
+  "before_sql": [
+   "DELETE FROM subusers WHERE server_id = 14 AND user_id <> 24",
+   "DELETE FROM password_resets WHERE email = 'cmpnew@example.com'",
+   "DELETE FROM users WHERE email = 'cmpnew@example.com'",
+   "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1"
+  ],
+  "steps": [
+   {
+    "name": "list",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/users"
+   },
+   {
+    "name": "list as subuser denied",
+    "as": "sub",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/users"
+   },
+   {
+    "name": "view",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/users/579137eb-0b1f-4e50-9fe1-ce7b22d1d5b5"
+   },
+   {
+    "name": "view missing",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/users/00000000-0b1f-4e50-9fe1-ce7b22d1d5b5"
+   },
+   {
+    "name": "view not a subuser",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/users/606d22fd-357c-4ada-807c-8771c6cb8f1c"
+   },
+   {
+    "name": "store with scalar permissions",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users",
+    "body": {
+     "email": "not-an-email",
+     "permissions": "x"
+    }
+   },
+   {
+    "name": "store invalid email",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users",
+    "body": {
+     "email": "not-an-email",
+     "permissions": {
+      "a": 1
+     }
+    }
+   },
+   {
+    "name": "store owner",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users",
+    "body": {
+     "email": "cmpclient@example.com",
+     "permissions": [
+      "control.console"
+     ]
+    }
+   },
+   {
+    "name": "store existing subuser",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users",
+    "body": {
+     "email": "cmpsub@example.com",
+     "permissions": [
+      "control.console"
+     ]
+    }
+   },
+   {
+    "name": "store new user",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users",
+    "body": {
+     "email": "cmpnew@example.com",
+     "permissions": [
+      "control.console",
+      "bogus.perm",
+      "control.console",
+      "file.read"
+     ]
+    },
+    "capture": {
+     "uuid": "attributes.uuid"
+    }
+   },
+   {
+    "name": "store existing user",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users",
+    "body": {
+     "email": "tfa@example.com",
+     "permissions": []
+    }
+   },
+   {
+    "name": "list after store",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/users"
+   },
+   {
+    "name": "update",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users/{uuid}",
+    "body": {
+     "permissions": [
+      "file.read",
+      "control.start"
+     ]
+    }
+   },
+   {
+    "name": "update unchanged",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users/{uuid}",
+    "body": {
+     "permissions": [
+      "control.start",
+      "file.read",
+      "websocket.connect"
+     ]
+    }
+   },
+   {
+    "name": "update invalid",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users/{uuid}",
+    "body": {}
+   },
+   {
+    "name": "update as subuser denied",
+    "as": "sub",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users/{uuid}",
+    "body": {
+     "permissions": [
+      "file.read"
+     ]
+    }
+   },
+   {
+    "name": "update self as subuser",
+    "as": "sub",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users/579137eb-0b1f-4e50-9fe1-ce7b22d1d5b5",
+    "body": {
+     "permissions": [
+      "file.read"
+     ]
+    },
+    "sql": [
+     "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\",\"user.create\",\"user.update\",\"user.read\"]' WHERE id = 1"
+    ]
+   },
+   {
+    "name": "update with permissions not held",
+    "as": "sub",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users/{uuid}",
+    "body": {
+     "permissions": [
+      "file.delete"
+     ]
+    }
+   },
+   {
+    "name": "update with held permissions",
+    "as": "sub",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/users/{uuid}",
+    "body": {
+     "permissions": [
+      "file.read"
+     ]
+    }
+   },
+   {
+    "name": "view self as subuser",
+    "as": "sub",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/users/579137eb-0b1f-4e50-9fe1-ce7b22d1d5b5"
+   },
+   {
+    "name": "delete",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/users/{uuid}"
+   },
+   {
+    "name": "delete again",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/users/{uuid}"
+   },
+   {
+    "name": "activity",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity?per_page=6",
+    "normalize": [
+     "timestamp",
+     "ip",
+     "pagination"
+    ]
+   },
+   {
+    "name": "cleanup",
+    "compare": false,
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "sql": [
+     "DELETE FROM subusers WHERE server_id = 14 AND user_id <> 24",
+     "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1"
+    ]
+   }
+  ]
+ }
+]

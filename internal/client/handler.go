@@ -20,6 +20,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/databases"
 	"github.com/sylphiras/phoenix-panel/internal/hashids"
 	"github.com/sylphiras/phoenix-panel/internal/models"
+	"github.com/sylphiras/phoenix-panel/internal/notify"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
 	"github.com/sylphiras/phoenix-panel/internal/wings"
@@ -41,6 +42,8 @@ type Handler struct {
 	// Revoke disconnects a user from Wings after a password change.
 	Revoke func(ctx context.Context, userID uint32)
 
+	// Notify sends the subuser emails.
+	Notify *notify.Notifier
 	// Databases manages server databases.
 	Databases *databases.Manager
 
@@ -119,6 +122,14 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Post("/settings/rename", h.w(h.renameServer))
 	r.Post("/settings/reinstall", h.w(h.reinstallServer))
 	r.Put("/settings/docker-image", h.w(h.setDockerImage))
+
+	r.Route("/users", func(r chi.Router) {
+		r.Get("/", h.w(h.listSubusers))
+		r.With(resourceLimit("subuser", 10, 15*time.Minute)).Post("/", h.w(h.storeSubuser))
+		r.Get("/{user}", h.w(h.viewSubuser))
+		r.Post("/{user}", h.w(h.updateSubuser))
+		r.Delete("/{user}", h.w(h.deleteSubuser))
+	})
 
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))
