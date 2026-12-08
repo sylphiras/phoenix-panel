@@ -40,12 +40,15 @@ type command struct {
 
 type globals struct {
 	envFile string
+	logFile string
+	debug   bool
 }
 
 var commands = []command{
 	{"key:generate", "create APP_KEY in the .env file", keyGenerate},
 	{"environment:setup", "set the panel URL, timezone, listen address and egg author", environmentSetup},
 	{"environment:database", "set the MySQL connection details", environmentDatabase},
+	{"database:create", "create the panel's database and MySQL user (needs an admin account such as root)", databaseCreate},
 	{"environment:mail", "set the e-mail driver and SMTP details", environmentMail},
 	{"user:make", "create a user", userMake},
 	{"user:disable2fa", "turn off two-factor authentication for a user", userDisable2FA},
@@ -236,6 +239,9 @@ func environmentDatabase(ctx context.Context, g *globals, args []string) error {
 	}
 	pw := *pass
 	if pw == "" {
+		pw = os.Getenv("PHOENIX_DB_PASSWORD")
+	}
+	if pw == "" {
 		existing, _ := f.Get("DB_PASSWORD")
 		if existing != "" && p.interactive && p.confirm("A password is already set. Keep it?", true) {
 			pw = existing
@@ -264,6 +270,72 @@ func environmentDatabase(ctx context.Context, g *globals, args []string) error {
 		return err
 	}
 	fmt.Println("Connected. Database settings saved to", g.envFile)
+	return nil
+}
+
+var sqlName = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
+
+// databaseCreate creates the database and user Phoenix connects with, as an
+// installer would with the mysql client. It needs no mysql client, which
+// Windows installs usually do not have on the PATH.
+func databaseCreate(ctx context.Context, _ *globals, args []string) error {
+	fs := newFlags("database:create")
+	host := fs.String("host", "127.0.0.1", "database server host")
+	port := fs.Int("port", 3306, "database server port")
+	adminUser := fs.String("admin-user", "root", "account allowed to create databases and users")
+	adminPass := fs.String("admin-password", "", "its password (or set PHOENIX_DB_ADMIN_PASSWORD)")
+	name := fs.String("database", "panel", "database to create")
+	user := fs.String("username", "pterodactyl", "user to create (or update)")
+	pass := fs.String("password", "", "the user's password (or set PHOENIX_DB_PASSWORD)")
+	userHost := fs.String("user-host", "127.0.0.1", `host the user connects from ("%" for any)`)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *adminPass == "" {
+		*adminPass = os.Getenv("PHOENIX_DB_ADMIN_PASSWORD")
+	}
+	if *pass == "" {
+		*pass = os.Getenv("PHOENIX_DB_PASSWORD")
+	}
+	if *pass == "" {
+		return errors.New("a password for the new user is required (-password or PHOENIX_DB_PASSWORD)")
+	}
+	if !sqlName.MatchString(*name) || !sqlName.MatchString(*user) {
+		return errors.New("the database and user names may only use letters, digits and _")
+	}
+	if *userHost == "" || strings.ContainsAny(*userHost, "'`\\") {
+		return errors.New("invalid -user-host")
+	}
+	c := mysql.NewConfig()
+	c.User, c.Passwd, c.Net, c.Addr = *adminUser, *adminPass, "tcp", fmt.Sprintf("%s:%d", *host, *port)
+	c.Timeout = 10 * time.Second
+	// Placeholders are filled in by the driver, so passwords are escaped.
+	c.InterpolateParams = true
+	db, err := sql.Open("mysql", c.FormatDSN())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		return fmt.Errorf("connecting as %s: %w", *adminUser, err)
+	}
+	account := fmt.Sprintf("'%s'@'%s'", *user, *userHost)
+	stmts := []struct {
+		q    string
+		args []any
+	}{
+		{"CREATE DATABASE IF NOT EXISTS `" + *name + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci", nil},
+		{"CREATE USER IF NOT EXISTS " + account + " IDENTIFIED BY ?", []any{*pass}},
+		{"ALTER USER " + account + " IDENTIFIED BY ?", []any{*pass}},
+		{"GRANT ALL PRIVILEGES ON `" + *name + "`.* TO " + account, nil},
+		{"FLUSH PRIVILEGES", nil},
+	}
+	for _, st := range stmts {
+		if _, err := db.ExecContext(ctx, st.q, st.args...); err != nil {
+			return fmt.Errorf("%s: %w", strings.SplitN(st.q, " IDENTIFIED", 2)[0], err)
+		}
+	}
+	fmt.Printf("Created database %s and user %s.\n", *name, account)
 	return nil
 }
 
@@ -682,7 +754,6 @@ func info(ctx context.Context, g *globals, _ []string) error {
 	}
 	return tw.Flush()
 }
-
 
 // ---- Maintenance (these also run automatically while `serve` is up) ----
 

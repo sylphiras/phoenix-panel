@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"strings"
@@ -19,6 +20,10 @@ func readEnvFile(path string) (*envFile, error) {
 		return nil, err
 	}
 	f := &envFile{path: path}
+	// Files saved by Windows editors may start with a byte order mark and
+	// use CRLF line endings; the file is written back with LF.
+	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
+	b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
 	if len(b) > 0 {
 		f.lines = strings.Split(strings.TrimRight(string(b), "\n"), "\n")
 	}
