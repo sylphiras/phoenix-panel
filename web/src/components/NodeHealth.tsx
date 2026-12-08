@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, useAction, useQuery } from '../lib/api'
 import { bytes, relative } from '../lib/format'
 import { useSite } from '../lib/site'
 import { useUser } from '../lib/user'
+import { useIsMobile } from '../lib/mobile'
 import { Badge, Button, Meter } from './ui'
 
 export interface NodeHealthItem {
@@ -169,17 +171,32 @@ export function NodeHealth() {
   const show = !!site?.features.node_health && !!user && (user.admin || site.features.node_health_users)
   const q = useQuery<Response>(show ? '/api/phoenix/nodes/health' : null, { interval: 30_000 })
   const a = useAction()
+  const mobile = useIsMobile()
+  // On phones the tiles start folded so the server list comes first.
+  const [folded, setFolded] = useState(true)
   const nodes = q.data?.data ?? []
   if (!show || nodes.length === 0) return null
   const detailed = q.data?.meta.detailed ?? false
   const online = nodes.filter((n) => n.online).length
   return (
-    <section className="mb-8">
+    <section className="mb-6 md:mb-8">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-medium text-white">{t('nodes.title')}</h2>
-          <p className="mt-0.5 text-xs text-zinc-500">{t('nodes.summary', { online, total: nodes.length })}</p>
-        </div>
+        {mobile ? (
+          <button type="button" aria-expanded={!folded} onClick={() => setFolded((f) => !f)} className="flex min-h-11 items-center gap-2 text-start">
+            <span>
+              <span className="block text-sm font-medium text-white">{t('nodes.title')}</span>
+              <span className="mt-0.5 block text-xs text-zinc-500">{t('nodes.summary', { online, total: nodes.length })}</span>
+            </span>
+            <svg viewBox="0 0 24 24" className={`size-4 text-zinc-400 transition-transform ${folded ? '' : 'rotate-180'}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        ) : (
+          <div>
+            <h2 className="text-sm font-medium text-white">{t('nodes.title')}</h2>
+            <p className="mt-0.5 text-xs text-zinc-500">{t('nodes.summary', { online, total: nodes.length })}</p>
+          </div>
+        )}
         {detailed && (
           <Button
             size="sm"
@@ -194,7 +211,7 @@ export function NodeHealth() {
           </Button>
         )}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${mobile && folded ? 'hidden' : ''}`}>
         {nodes.map((n) => (
           <NodeTile key={n.id} node={n} detailed={detailed} />
         ))}

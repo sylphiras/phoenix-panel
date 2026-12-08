@@ -35,3 +35,101 @@
 @utility glass {
   @apply border border-white/[0.06] bg-white/[0.03] backdrop-blur-xl;
 }
+
+/* Sheets and drawers slide in on phones. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@utility sheet-in {
+  animation: sheet-up 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-in {
+    animation: none;
+  }
+}
+
+/* On phones a data table becomes a stack of cards (see Table in ui.tsx). */
+@media (max-width: 767.98px) {
+  .responsive-table thead {
+    display: none;
+  }
+  .responsive-table,
+  .responsive-table tbody {
+    display: block;
+  }
+  .responsive-table tbody > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: 1rem;
+    row-gap: 0.625rem;
+    padding: 1rem 1.25rem;
+  }
+  .responsive-table tbody > tr > td {
+    padding: 0;
+    min-width: 0;
+  }
+  /* Rows that span every column (empty or loading) keep their layout. */
+  .responsive-table tbody > tr:has(> td[colspan]) {
+    display: block;
+    padding: 0;
+  }
+  .responsive-table tbody > tr > td[colspan] {
+    display: block;
+    padding: 0.75rem 1.25rem;
+  }
+  .responsive-table td[data-cell='lead'],
+  .responsive-table td[data-cell='title'] {
+    align-self: center;
+  }
+  .responsive-table td[data-cell='lead'] {
+    flex: none;
+    width: auto !important;
+  }
+  /* The title fills its own line (sharing it only with a leading checkbox). */
+  .responsive-table td[data-cell='title'] {
+    flex: 1 1 70%;
+    overflow-wrap: anywhere;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--color-zinc-100);
+  }
+  .responsive-table td[data-cell='field'] {
+    flex: 1 1 28%;
+    text-align: start !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .responsive-table td[data-cell='field']:empty {
+    display: none;
+  }
+  .responsive-table td[data-cell='field']::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+    font-family: var(--font-sans);
+    color: var(--color-zinc-500);
+  }
+  .responsive-table td[data-cell='actions'] {
+    flex: 1 1 100%;
+    white-space: normal !important;
+  }
+  .responsive-table td[data-cell='actions']:empty {
+    display: none;
+  }
+  .responsive-table td[data-cell='actions'] > div {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .responsive-table input[type='checkbox'] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}

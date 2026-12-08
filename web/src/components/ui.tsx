@@ -1,5 +1,7 @@
 import {
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -9,10 +11,11 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation, useNavigate } from 'react-router'
+import { useIsMobile, useScrollLock } from '../lib/mobile'
 
 export const inputCls =
-  'w-full rounded-xl border border-white/10 bg-ink-800 px-3.5 py-2 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-ember-500 disabled:opacity-60'
+  'w-full rounded-xl border border-white/10 bg-ink-800 px-3.5 py-2 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-ember-500 disabled:opacity-60 max-md:py-2.5 max-md:text-base'
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
 const variants: Record<Variant, string> = {
@@ -36,7 +39,8 @@ export function Button({
       {...props}
       disabled={props.disabled || busy}
       className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
-        size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-4 py-2 text-sm'
+        // Bigger touch targets on phones.
+        size === 'sm' ? 'px-2.5 py-1 text-xs max-md:min-h-9 max-md:px-3 max-md:text-sm' : 'px-4 py-2 text-sm max-md:min-h-11'
       } ${variants[variant]} ${className}`}
     >
       {busy && <Spinner small />}
@@ -88,7 +92,7 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <label className="flex cursor-pointer items-center gap-3 text-sm text-zinc-300">
+    <label className="flex cursor-pointer items-center gap-3 text-sm text-zinc-300 max-md:min-h-11">
       <button
         type="button"
         role="switch"
@@ -103,16 +107,59 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   )
 }
 
-export function Card({ title, actions, children, className = '' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`size-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  )
+}
+
+/**
+ * A panel with an optional header. A collapsible card can be folded away on
+ * phones (where it starts folded when collapsedOnMobile is set); it is always
+ * open on larger screens.
+ */
+export function Card({
+  title,
+  actions,
+  children,
+  className = '',
+  collapsible,
+  collapsedOnMobile,
+}: {
+  title?: ReactNode
+  actions?: ReactNode
+  children: ReactNode
+  className?: string
+  collapsible?: boolean
+  collapsedOnMobile?: boolean
+}) {
+  const mobile = useIsMobile()
+  const [folded, setFolded] = useState(!!collapsedOnMobile)
+  const canFold = !!collapsible && mobile && !!title
+  const hidden = canFold && folded
   return (
     <section className={`glass rounded-2xl ${className}`}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3.5">
-          <h2 className="text-sm font-medium text-white">{title}</h2>
-          <div className="flex items-center gap-2">{actions}</div>
+        <header className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${hidden ? '' : 'border-b border-white/[0.06]'}`}>
+          {canFold ? (
+            <button
+              type="button"
+              aria-expanded={!folded}
+              onClick={() => setFolded((f) => !f)}
+              className="-my-2 flex min-h-11 flex-1 items-center justify-between gap-3 text-start text-sm font-medium text-white"
+            >
+              {title}
+              <Chevron open={!folded} />
+            </button>
+          ) : (
+            <h2 className="text-sm font-medium text-white">{title}</h2>
+          )}
+          {actions && !hidden && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">{actions}</div>}
         </header>
       )}
-      <div className="p-5">{children}</div>
+      {!hidden && <div className="p-5">{children}</div>}
     </section>
   )
 }
@@ -124,7 +171,7 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
         <h1 className="truncate text-2xl font-semibold text-white">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full">{actions}</div>}
     </header>
   )
 }
@@ -161,10 +208,40 @@ export function Badge({ tone = 'zinc', children }: { tone?: 'zinc' | 'green' | '
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>
 }
 
+/**
+ * A data table. On phones each row turns into a card: the first labelled
+ * column becomes the card's title, other columns show as labelled fields and
+ * a trailing unlabelled column (row actions) goes along the bottom.
+ */
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
+  const ref = useRef<HTMLTableElement>(null)
+  const labels = head.map((h) => (typeof h === 'string' || typeof h === 'number' ? String(h) : ''))
+  const key = labels.join('\u0000')
+  useLayoutEffect(() => {
+    const table = ref.current
+    if (!table) return
+    const names = key.split('\u0000')
+    const label = () => {
+      for (const row of Array.from(table.tBodies[0]?.rows ?? [])) {
+        const cells = Array.from(row.cells)
+        // A row that spans columns (an empty or loading row) stays as it is.
+        if (cells.length !== names.length) continue
+        const title = names.findIndex((n) => n !== '')
+        cells.forEach((cell, i) => {
+          const role = i === title ? 'title' : names[i] ? 'field' : i < title ? 'lead' : 'actions'
+          if (cell.dataset.label !== names[i]) cell.dataset.label = names[i]
+          if (cell.dataset.cell !== role) cell.dataset.cell = role
+        })
+      }
+    }
+    label()
+    const obs = new MutationObserver(label)
+    obs.observe(table, { childList: true, subtree: true })
+    return () => obs.disconnect()
+  }, [key])
   return (
     <div className="-mx-5 -my-5 overflow-x-auto">
-      <table className="w-full text-sm">
+      <table ref={ref} className="responsive-table w-full text-sm">
         <thead>
           <tr className="border-b border-white/[0.06] text-start text-xs tracking-wide text-zinc-500 uppercase">
             {head.map((h, i) => (
@@ -191,26 +268,46 @@ export function Modal({ open, title, onClose, children, wide }: { open: boolean;
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
+  useScrollLock(open)
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 pt-[10vh] backdrop-blur-sm" onMouseDown={onClose}>
+    // On phones a modal is a bottom sheet; on larger screens a centred dialog.
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm md:items-start md:overflow-y-auto md:p-4 md:pt-[10vh]"
+      onMouseDown={onClose}
+    >
       <div
         role="dialog"
         aria-modal
         aria-label={title}
-        className={`w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} rounded-2xl border border-white/10 bg-ink-850 shadow-2xl`}
+        className={`sheet-in flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-white/10 bg-ink-850 shadow-2xl md:max-h-none md:animate-none md:rounded-2xl ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <header className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
-          <h2 className="font-medium text-white">{title}</h2>
-          <button type="button" className="text-zinc-500 hover:text-zinc-200" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/15 md:hidden" aria-hidden />
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3.5 max-md:py-2">
+          <h2 className="min-w-0 truncate font-medium text-white">{title}</h2>
+          <CloseButton onClick={onClose} />
         </header>
-        <div className="p-5">{children}</div>
+        <div className="overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:overflow-visible">{children}</div>
       </div>
     </div>,
     document.body,
+  )
+}
+
+export function CloseButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <button
+      type="button"
+      className="-me-2 flex size-10 shrink-0 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-white/[0.05] hover:text-zinc-200"
+      onClick={onClick}
+      aria-label={t('ui.close')}
+    >
+      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
   )
 }
 
@@ -247,7 +344,7 @@ export function ConfirmButton({
         <div className="space-y-4">
           <div className="text-sm text-zinc-300">{body}</div>
           <ErrorText>{error}</ErrorText>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 max-sm:[&>*]:flex-1">
             <Button variant="ghost" onClick={() => setOpen(false)}>
               {t('ui.cancel')}
             </Button>
@@ -276,9 +373,103 @@ export function ConfirmButton({
   )
 }
 
-export function Tabs({ items }: { items: { to: string; label: string; end?: boolean }[] }) {
+type TabItem = { to: string; label: string; end?: boolean }
+
+function activeTab(items: TabItem[], path: string) {
+  const p = path.replace(/\/+$/, '')
+  return items
+    .filter((i) => (i.end ? p === i.to : p === i.to || p.startsWith(`${i.to}/`)))
+    .sort((a, b) => b.to.length - a.to.length)[0]
+}
+
+/**
+ * Section navigation. Phones get a full-width button naming the current
+ * section that opens a sheet with every section; larger screens get a row of
+ * tabs.
+ */
+export function Tabs({ items }: { items: TabItem[] }) {
   return (
-    <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-white/[0.06]">
+    <>
+      <MobileTabs items={items} />
+      <DesktopTabs items={items} />
+    </>
+  )
+}
+
+function MobileTabs({ items }: { items: TabItem[] }) {
+  const { t } = useTranslation()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const current = activeTab(items, location.pathname)
+  useScrollLock(open)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  return (
+    <div className="mb-5 md:hidden">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className="glass flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-start"
+      >
+        <span className="min-w-0">
+          <span className="block text-[11px] tracking-wide text-zinc-500 uppercase">{t('nav.sections')}</span>
+          <span className="block truncate text-sm font-medium text-white">{current?.label ?? items[0]?.label}</span>
+        </span>
+        <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-zinc-400" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" />
+        </svg>
+      </button>
+      {open &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-sm md:hidden" onClick={() => setOpen(false)}>
+            <div
+              role="dialog"
+              aria-modal
+              aria-label={t('nav.sections')}
+              className="sheet-in max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-850 px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mx-auto h-1 w-10 rounded-full bg-white/15" aria-hidden />
+              <div className="flex items-center justify-between py-2">
+                <h2 className="font-medium text-white">{t('nav.sections')}</h2>
+                <CloseButton onClick={() => setOpen(false)} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {items.map((i) => {
+                  const active = i === current
+                  return (
+                    <button
+                      key={i.to}
+                      type="button"
+                      onClick={() => (setOpen(false), navigate(i.to))}
+                      aria-current={active ? 'page' : undefined}
+                      className={`min-h-12 rounded-xl border px-3 text-start text-sm transition-colors ${
+                        active ? 'border-ember-500/60 bg-ember-500/10 text-white' : 'border-white/[0.06] bg-white/[0.03] text-zinc-300 active:bg-white/[0.08]'
+                      }`}
+                    >
+                      {i.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}
+
+function DesktopTabs({ items }: { items: TabItem[] }) {
+  return (
+    <nav className="mb-6 hidden gap-1 overflow-x-auto border-b border-white/[0.06] md:flex">
       {items.map((i) => (
         <NavLink
           key={i.to}
@@ -301,7 +492,7 @@ export function Pager({ page, pages, onPage }: { page: number; pages: number; on
   const { t } = useTranslation()
   if (pages <= 1) return null
   return (
-    <div className="mt-4 flex items-center justify-end gap-2 text-sm text-zinc-400">
+    <div className="mt-4 flex items-center justify-between gap-2 text-sm text-zinc-400 sm:justify-end">
       <Button size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
         {t('ui.previous')}
       </Button>

@@ -65,12 +65,13 @@ export function ServerLayout() {
   return (
     <ServerContext.Provider value={{ server, permissions, isOwner: q.data.meta.is_server_owner, reload: q.reload, base }}>
       <div className="mx-auto max-w-6xl">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <Link to="/" className="text-sm text-zinc-500 hover:text-zinc-300">
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link to="/" className="text-sm text-zinc-500 hover:text-zinc-300 max-sm:w-full max-sm:py-1">
+            <span className="sm:hidden">← </span>
             {t('servers')}
           </Link>
-          <span className="text-zinc-600">/</span>
-          <h1 className="text-xl font-semibold text-white">{server.name}</h1>
+          <span className="text-zinc-600 max-sm:hidden">/</span>
+          <h1 className="min-w-0 truncate text-xl font-semibold text-white">{server.name}</h1>
           {server.is_suspended && <Badge tone="red">{t('status.suspended')}</Badge>}
           {server.is_installing && <Badge tone="amber">{t('status.installing')}</Badge>}
           {server.is_transferring && <Badge tone="amber">{t('status.transferring')}</Badge>}

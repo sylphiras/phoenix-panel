@@ -7,7 +7,10 @@
     "account": "Account",
     "admin": "Admin",
     "signOut": "Sign out",
-    "menu": "Menu"
+    "menu": "Menu",
+    "closeMenu": "Close menu",
+    "more": "More",
+    "sections": "Sections"
   },
   "language": {
     "label": "Language"
@@ -39,7 +42,10 @@
     "next": "Next",
     "pageOf": "Page {{page}} of {{pages}}",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "close": "Close",
+    "showMore": "Show",
+    "showLess": "Hide"
   },
   "activity": {
     "empty": "No activity yet",
