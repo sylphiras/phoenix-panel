@@ -43,13 +43,13 @@ type Config struct {
 	ClientDatabasesEnabled     bool
 	ClientDatabasesAllowRandom bool
 	// Hashids settings (HASHIDS_SALT, HASHIDS_LENGTH, HASHIDS_ALPHABET).
-	HashidsSalt     string
-	HashidsLength   int
-	HashidsAlphabet string
-	ScheduleTaskLimit          int
-	ClientRateLimit            int
-	ApplicationRateLimit       int
-	BackupDriver               string
+	HashidsSalt          string
+	HashidsLength        int
+	HashidsAlphabet      string
+	ScheduleTaskLimit    int
+	ClientRateLimit      int
+	ApplicationRateLimit int
+	BackupDriver         string
 
 	// Session settings (config/session.php).
 	SessionCookie   string
