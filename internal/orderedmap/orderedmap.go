@@ -159,3 +159,17 @@ func decodeValue(dec *json.Decoder, objects bool) (any, error) {
 		return t, nil
 	}
 }
+
+// Delete removes a key.
+func (m *Map) Delete(k string) {
+	if _, ok := m.values[k]; !ok {
+		return
+	}
+	delete(m.values, k)
+	for i, key := range m.keys {
+		if key == k {
+			m.keys = append(m.keys[:i:i], m.keys[i+1:]...)
+			break
+		}
+	}
+}

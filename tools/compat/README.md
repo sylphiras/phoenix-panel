@@ -18,6 +18,19 @@ again, run once against each panel.
 Cases marked `deviation` are intentional differences, such as requests that
 make Pterodactyl answer with a 500.
 
+## Wings remote API
+
+`remote.json` covers `/api/remote`. Pass a node's `<token id>.<token>` as the
+token. Steps can send a literal header with `"auth": "<header>"` (or none
+with `"auth": null`). Clear Pterodactyl's cache and restart Phoenix first so
+the SFTP login throttles start empty:
+
+```sh
+php artisan cache:clear   # in the Pterodactyl directory
+COMPAT_TOKENS="admin=...,client=...,sub=...,other=..." \
+  python3 compare.py http://127.0.0.1:8090 http://127.0.0.1:8091 "$NODE_TOKEN" remote.json
+```
+
 ## Sign-in flows
 
 The `auth_*.py` scripts drive `/auth` with a cookie jar and CSRF token and

@@ -26,6 +26,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
+	"github.com/sylphiras/phoenix-panel/internal/remote"
 	"github.com/sylphiras/phoenix-panel/internal/s3"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
 	"github.com/sylphiras/phoenix-panel/internal/session"
@@ -187,9 +188,6 @@ func (s *Server) Routes() http.Handler {
 				app.Routes(r)
 			})
 		}
-		notYet := func(w http.ResponseWriter, _ *http.Request) {
-			writeError(w, http.StatusNotImplemented, "NotImplementedHttpException", "This endpoint is not implemented in Phoenix yet.")
-		}
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
@@ -203,7 +201,13 @@ func (s *Server) Routes() http.Handler {
 				})
 			})
 		}
-		r.HandleFunc("/remote/*", notYet)
+		if s.enc != nil {
+			rm := &remote.Handler{
+				DB: s.db, Enc: s.enc, Log: s.log, Cfg: s.cfg, Activity: s.activity,
+				Wings: s.wings, Backups: s.backups, Notify: s.notify,
+			}
+			r.Route("/remote", rm.Routes)
+		}
 
 		r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 			api.WriteError(w, r, nil, api.RouteNotFound(r.URL.Path))

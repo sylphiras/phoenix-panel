@@ -187,3 +187,6 @@ func (s *Service) Delete(ctx context.Context, b *models.Backup) error {
 	_, err = s.DB.ExecContext(ctx, "UPDATE backups SET deleted_at = ?, updated_at = ? WHERE id = ?", s.now(), s.now(), b.ID)
 	return err
 }
+
+// Adapter is the configured default adapter (BackupManager::adapter()).
+func (s *Service) Adapter() string { return s.adapter() }

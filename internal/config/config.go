@@ -54,6 +54,9 @@ type Config struct {
 	BackupPruneAge                                                  int
 	S3Region, S3Key, S3Secret, S3Bucket, S3Endpoint, S3StorageClass string
 	S3PathStyle, S3Accelerate                                       bool
+
+	// Install notifications (pterodactyl.email).
+	SendInstallNotification, SendReinstallNotification bool
 	// FilesMaxEditSize is PTERODACTYL_FILES_MAX_EDIT_SIZE.
 	FilesMaxEditSize int64
 	// PerScheduleTaskLimit is PTERODACTYL_PER_SCHEDULE_TASK_LIMIT.
@@ -148,6 +151,8 @@ func Load(envFile string) (*Config, error) {
 	cfg.ClientAllocationsEnabled = envBool("PTERODACTYL_CLIENT_ALLOCATIONS_ENABLED", false)
 	cfg.ClientAllocationsRangeStart = os.Getenv("PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_START")
 	cfg.ClientAllocationsRangeEnd = os.Getenv("PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_END")
+	cfg.SendInstallNotification = envBool("PTERODACTYL_SEND_INSTALL_NOTIFICATION", true)
+	cfg.SendReinstallNotification = envBool("PTERODACTYL_SEND_REINSTALL_NOTIFICATION", true)
 	cfg.BackupThrottleLimit = envInt("BACKUP_THROTTLE_LIMIT", 2)
 	cfg.BackupThrottlePeriod = envInt("BACKUP_THROTTLE_PERIOD", 600)
 	cfg.BackupPresignMinutes = envInt("BACKUP_PRESIGNED_URL_LIFESPAN", 60)

@@ -488,6 +488,44 @@ func (v *Validator) check(ctx context.Context, field string, r parsedRule, rules
 				}
 			}
 		}
+	case "required_if":
+		if len(r.params) > 0 {
+			other, _ := v.data.Get(r.params[0])
+			matched := false
+			for _, want := range r.params[1:] {
+				switch o := other.(type) {
+				case bool:
+					matched = (want == "true" && o) || (want == "false" && !o)
+				case nil:
+					matched = want == "null"
+				default:
+					if s, ok := scalarString(o); ok {
+						if s == want {
+							matched = true
+						} else if a, okA := toFloat(o); okA {
+							if b, err := strconv.ParseFloat(want, 64); err == nil && a == b {
+								matched = true
+							}
+						}
+					}
+				}
+				if matched {
+					break
+				}
+			}
+			if matched && isEmpty(val) {
+				display := "empty"
+				switch o := other.(type) {
+				case bool:
+					display = strconv.FormatBool(o)
+				case nil:
+				default:
+					display, _ = scalarString(o)
+				}
+				msg := strings.ReplaceAll("The :attribute field is required when :other is :value.", ":value", display)
+				return strings.ReplaceAll(msg, ":other", v.attr(r.params[0])), nil
+			}
+		}
 	case "filled":
 		if present && isEmpty(val) {
 			return "The :attribute field is required.", nil
@@ -546,11 +584,14 @@ func (v *Validator) check(ctx context.Context, field string, r parsedRule, rules
 	case "uuid":
 		s, _ := val.(string)
 		if !uuidRe.MatchString(s) {
-			return "The :attribute must be a valid UUID.", nil
+			return "The :attribute field must be a valid UUID.", nil
 		}
 	case "regex", "not_regex":
 		s, ok := scalarString(val)
 		if !ok {
+			if r.name == "not_regex" {
+				return "The :attribute field format is invalid.", nil
+			}
 			return "The :attribute format is invalid.", nil
 		}
 		re, err := phpRegex(r.params[0])
@@ -558,6 +599,9 @@ func (v *Validator) check(ctx context.Context, field string, r parsedRule, rules
 			return "", err
 		}
 		if re.MatchString(s) == (r.name == "not_regex") {
+			if r.name == "not_regex" {
+				return "The :attribute field format is invalid.", nil
+			}
 			return "The :attribute format is invalid.", nil
 		}
 	case "in", "not_in":
@@ -710,7 +754,7 @@ func (v *Validator) check(ctx context.Context, field string, r parsedRule, rules
 		if r.name == "ends_with" {
 			word = "end"
 		}
-		return "The :attribute must " + word + " with one of the following: " + strings.Join(r.params, ", ") + ".", nil
+		return "The :attribute field must " + word + " with one of the following: " + strings.Join(r.params, ", ") + ".", nil
 	case "accepted":
 		s, _ := scalarString(val)
 		switch strings.ToLower(s) {

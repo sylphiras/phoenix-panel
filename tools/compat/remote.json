@@ -1,0 +1,1187 @@
+[
+ {
+  "scenario": "authentication",
+  "before_sql": [
+   "DELETE FROM nodes WHERE id = 17",
+   "INSERT IGNORE INTO nodes (id, uuid, public, name, location_id, fqdn, scheme, behind_proxy, maintenance_mode, memory, memory_overallocate, disk, disk_overallocate, upload_size, daemon_token_id, daemon_token, daemonListen, daemonSFTP, daemonBase, created_at, updated_at) VALUES (17, 'b7c1d6a2-0000-4000-8000-000000000017', 1, 'other-node', 27, '127.0.0.1', 'http', 0, 0, 1024, 0, 1024, 0, 100, 'OTHERNODETOKEN01', 'eyJpdiI6InoxWEF2RVRZSmk3YW5BdnFwdGZLa1E9PSIsInZhbHVlIjoidVMyWVMxa0dscTc4NkI5ZHpOZGJCaFFGekFKL2I5VHA4Q0wwemVCb2ZOST0iLCJtYWMiOiJjYTliYWU2ZDI1MzMxYjVmOTBhMDg3M2E3MzZjNTg0ZTJlNjgyYTQwYzg2YmIzYzE4MGNlMTRhMDQ4Yzk3MzI4IiwidGFnIjoiIn0=', 1, 2022, '/var/lib/pterodactyl/volumes', NOW(), NOW())"
+  ],
+  "steps": [
+   {
+    "name": "no header",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "auth": null
+   },
+   {
+    "name": "basic header",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "auth": "Basic Zm9vOmJhcg=="
+   },
+   {
+    "name": "one part",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "auth": "Bearer abc"
+   },
+   {
+    "name": "three parts",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "auth": "Bearer a.b.c"
+   },
+   {
+    "name": "zero id",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "auth": "Bearer 0.abc"
+   },
+   {
+    "name": "empty token",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "auth": "Bearer ",
+    "deviation": "Go's HTTP server trims trailing whitespace from header values (RFC 9110), so \"Bearer \" arrives as \"Bearer\" and is treated as a missing token (401 instead of 400)"
+   },
+   {
+    "name": "unknown node",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "auth": "Bearer nope.nope"
+   },
+   {
+    "name": "wrong secret",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "auth": "Bearer 0ES8QcFiZ5LlVHE9.wrong"
+   },
+   {
+    "name": "lowercase bearer",
+    "method": "GET",
+    "path": "/api/remote/servers?per_page=1",
+    "auth": "bearer 0ES8QcFiZ5LlVHE9.fKrFfueisgG8mvf7xQuzwNKMhIFjjd6HqBJHQYA1jyae79O6QmGNdHMszk8nFW6O"
+   },
+   {
+    "name": "unknown route",
+    "method": "GET",
+    "path": "/api/remote/nothing",
+    "auth": null
+   },
+   {
+    "name": "wrong method",
+    "method": "DELETE",
+    "path": "/api/remote/servers"
+   },
+   {
+    "name": "wrong method post-only",
+    "method": "GET",
+    "path": "/api/remote/servers/reset"
+   },
+   {
+    "name": "wrong method install",
+    "method": "PUT",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install"
+   },
+   {
+    "name": "wrong method backups",
+    "method": "DELETE",
+    "path": "/api/remote/backups/x"
+   }
+  ]
+ },
+ {
+  "scenario": "server configuration",
+  "before_sql": [
+   "INSERT IGNORE INTO nodes (id, uuid, public, name, location_id, fqdn, scheme, behind_proxy, maintenance_mode, memory, memory_overallocate, disk, disk_overallocate, upload_size, daemon_token_id, daemon_token, daemonListen, daemonSFTP, daemonBase, created_at, updated_at) VALUES (17, 'b7c1d6a2-0000-4000-8000-000000000017', 1, 'other-node', 27, '127.0.0.1', 'http', 0, 0, 1024, 0, 1024, 0, 100, 'OTHERNODETOKEN01', 'eyJpdiI6InoxWEF2RVRZSmk3YW5BdnFwdGZLa1E9PSIsInZhbHVlIjoidVMyWVMxa0dscTc4NkI5ZHpOZGJCaFFGekFKL2I5VHA4Q0wwemVCb2ZOST0iLCJtYWMiOiJjYTliYWU2ZDI1MzMxYjVmOTBhMDg3M2E3MzZjNTg0ZTJlNjgyYTQwYzg2YmIzYzE4MGNlMTRhMDQ4Yzk3MzI4IiwidGFnIjoiIn0=', 1, 2022, '/var/lib/pterodactyl/volumes', NOW(), NOW())",
+   "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+   "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+   "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+   "DELETE FROM server_transfers WHERE server_id = 14",
+   "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+   "DELETE FROM activity_logs",
+   "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+   "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16"
+  ],
+  "steps": [
+   {
+    "name": "list",
+    "method": "GET",
+    "path": "/api/remote/servers"
+   },
+   {
+    "name": "list per_page 0",
+    "method": "GET",
+    "path": "/api/remote/servers?per_page=0"
+   },
+   {
+    "name": "list per_page junk",
+    "method": "GET",
+    "path": "/api/remote/servers?per_page=abc"
+   },
+   {
+    "name": "list per_page leading digits",
+    "method": "GET",
+    "path": "/api/remote/servers?per_page=3abc"
+   },
+   {
+    "name": "list page 2",
+    "method": "GET",
+    "path": "/api/remote/servers?page=2"
+   },
+   {
+    "name": "list page 3 per 1",
+    "method": "GET",
+    "path": "/api/remote/servers?page=3&per_page=1"
+   },
+   {
+    "name": "list page junk",
+    "method": "GET",
+    "path": "/api/remote/servers?page=x"
+   },
+   {
+    "name": "details",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2"
+   },
+   {
+    "name": "details by short uuid",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37"
+   },
+   {
+    "name": "details unknown",
+    "method": "GET",
+    "path": "/api/remote/servers/nope"
+   },
+   {
+    "name": "details suspended",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "sql": [
+     "UPDATE servers SET status = 'suspended' WHERE id = 14"
+    ]
+   },
+   {
+    "name": "details other node",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "sql": [
+     "UPDATE servers SET status = NULL, node_id = 17 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "details while transferring away",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "sql": [
+     "INSERT INTO server_transfers (server_id, old_node, new_node, old_allocation, new_allocation, old_additional_allocations, new_additional_allocations, created_at, updated_at) VALUES (14, 16, 17, 53, 55, '[54]', '[56]', NOW(), NOW())",
+     "UPDATE servers SET node_id = 16 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "list after",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "sql": [
+     "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE id = 28",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+     "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+     "DELETE FROM server_transfers WHERE server_id = 14",
+     "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28"
+    ]
+   },
+   {
+    "name": "list with server values",
+    "method": "GET",
+    "path": "/api/remote/servers",
+    "deviation": "Pterodactyl's eager-loaded variables relation joins server_variables on a NULL server id, so the list sends egg defaults instead of the server's values; Phoenix sends the real values"
+   },
+   {
+    "name": "details with server values",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2"
+   },
+   {
+    "name": "restore",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "compare": false,
+    "sql": [
+     "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE id = 28",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE user_ssh_keys SET deleted_at = NOW() WHERE id = 1"
+    ]
+   }
+  ]
+ },
+ {
+  "scenario": "installation",
+  "before_sql": [
+   "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+   "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+   "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+   "DELETE FROM server_transfers WHERE server_id = 14",
+   "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+   "DELETE FROM activity_logs",
+   "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+   "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16"
+  ],
+  "steps": [
+   {
+    "name": "install script",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install"
+   },
+   {
+    "name": "install script unknown",
+    "method": "GET",
+    "path": "/api/remote/servers/nope/install"
+   },
+   {
+    "name": "install script other node",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install",
+    "sql": [
+     "UPDATE servers SET node_id = 17 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "status other node",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install",
+    "body": {
+     "successful": true
+    }
+   },
+   {
+    "name": "status invalid",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install",
+    "body": {
+     "reinstall": "x"
+    },
+    "sql": [
+     "UPDATE servers SET node_id = 16 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "status invalid bool",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install",
+    "body": {
+     "successful": "yes"
+    }
+   },
+   {
+    "name": "status unknown",
+    "method": "POST",
+    "path": "/api/remote/servers/nope/install",
+    "body": {
+     "successful": true
+    }
+   },
+   {
+    "name": "failed",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install",
+    "body": {
+     "successful": false
+    }
+   },
+   {
+    "name": "view failed",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "as": "admin"
+   },
+   {
+    "name": "reinstall failed",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install",
+    "body": {
+     "successful": "0",
+     "reinstall": 1
+    }
+   },
+   {
+    "name": "view reinstall failed",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "as": "admin"
+   },
+   {
+    "name": "success",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install",
+    "body": {
+     "successful": 1
+    }
+   },
+   {
+    "name": "view success",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "as": "admin"
+   },
+   {
+    "name": "suspended stays suspended",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/install",
+    "body": {
+     "successful": false
+    },
+    "sql": [
+     "UPDATE servers SET status = 'suspended' WHERE id = 14"
+    ]
+   },
+   {
+    "name": "details suspended",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2"
+   },
+   {
+    "name": "restore",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "compare": false,
+    "sql": [
+     "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE id = 28",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE user_ssh_keys SET deleted_at = NOW() WHERE id = 1"
+    ]
+   }
+  ]
+ },
+ {
+  "scenario": "transfers",
+  "before_sql": [
+   "INSERT IGNORE INTO nodes (id, uuid, public, name, location_id, fqdn, scheme, behind_proxy, maintenance_mode, memory, memory_overallocate, disk, disk_overallocate, upload_size, daemon_token_id, daemon_token, daemonListen, daemonSFTP, daemonBase, created_at, updated_at) VALUES (17, 'b7c1d6a2-0000-4000-8000-000000000017', 1, 'other-node', 27, '127.0.0.1', 'http', 0, 0, 1024, 0, 1024, 0, 100, 'OTHERNODETOKEN01', 'eyJpdiI6InoxWEF2RVRZSmk3YW5BdnFwdGZLa1E9PSIsInZhbHVlIjoidVMyWVMxa0dscTc4NkI5ZHpOZGJCaFFGekFKL2I5VHA4Q0wwemVCb2ZOST0iLCJtYWMiOiJjYTliYWU2ZDI1MzMxYjVmOTBhMDg3M2E3MzZjNTg0ZTJlNjgyYTQwYzg2YmIzYzE4MGNlMTRhMDQ4Yzk3MzI4IiwidGFnIjoiIn0=', 1, 2022, '/var/lib/pterodactyl/volumes', NOW(), NOW())",
+   "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+   "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+   "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+   "DELETE FROM server_transfers WHERE server_id = 14",
+   "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+   "DELETE FROM activity_logs",
+   "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+   "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16"
+  ],
+  "steps": [
+   {
+    "name": "success without transfer",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/transfer/success"
+   },
+   {
+    "name": "failure without transfer",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/transfer/failure"
+   },
+   {
+    "name": "failure unknown",
+    "method": "POST",
+    "path": "/api/remote/servers/nope/transfer/failure"
+   },
+   {
+    "name": "success from old node",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/transfer/success",
+    "sql": [
+     "UPDATE allocations SET server_id = 14 WHERE id IN (55, 56)",
+     "INSERT INTO server_transfers (server_id, old_node, new_node, old_allocation, new_allocation, old_additional_allocations, new_additional_allocations, created_at, updated_at) VALUES (14, 16, 17, 53, 55, '[54]', '[56]', NOW(), NOW())"
+    ]
+   },
+   {
+    "name": "failure from old node",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/transfer/failure"
+   },
+   {
+    "name": "failure again",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/transfer/failure"
+   },
+   {
+    "name": "details after failure",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2"
+   },
+   {
+    "name": "network after failure",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/network/allocations",
+    "as": "admin"
+   },
+   {
+    "name": "success to this node",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/transfer/success",
+    "sql": [
+     "UPDATE allocations SET server_id = 14 WHERE id IN (55, 56, 57)",
+     "INSERT INTO server_transfers (server_id, old_node, new_node, old_allocation, new_allocation, old_additional_allocations, new_additional_allocations, created_at, updated_at) VALUES (14, 17, 16, 53, 55, '[54, 57]', '[56]', NOW(), NOW())"
+    ]
+   },
+   {
+    "name": "details after success",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2"
+   },
+   {
+    "name": "network after success",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/network/allocations",
+    "as": "admin"
+   },
+   {
+    "name": "failure from unrelated node",
+    "method": "POST",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2/transfer/failure",
+    "sql": [
+     "INSERT INTO server_transfers (server_id, old_node, new_node, old_allocation, new_allocation, old_additional_allocations, new_additional_allocations, created_at, updated_at) VALUES (14, 17, 17, 53, 55, '[]', '[]', NOW(), NOW())"
+    ]
+   },
+   {
+    "name": "restore",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "compare": false,
+    "sql": [
+     "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE id = 28",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE user_ssh_keys SET deleted_at = NOW() WHERE id = 1",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+     "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+     "DELETE FROM server_transfers WHERE server_id = 14",
+     "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+     "DELETE FROM activity_logs",
+     "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+     "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16"
+    ]
+   }
+  ]
+ },
+ {
+  "scenario": "activity",
+  "normalize": [
+   "timestamp",
+   "id"
+  ],
+  "before_sql": [
+   "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+   "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+   "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+   "DELETE FROM server_transfers WHERE server_id = 14",
+   "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+   "DELETE FROM activity_logs",
+   "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+   "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16"
+  ],
+  "steps": [
+   {
+    "name": "empty",
+    "method": "POST",
+    "path": "/api/remote/activity",
+    "body": {
+     "data": []
+    }
+   },
+   {
+    "name": "invalid",
+    "method": "POST",
+    "path": "/api/remote/activity",
+    "body": {
+     "data": [
+      {
+       "server": "x",
+       "metadata": "m",
+       "ip": "nope",
+       "user": "u"
+      },
+      5
+     ]
+    }
+   },
+   {
+    "name": "missing metadata",
+    "method": "POST",
+    "path": "/api/remote/activity",
+    "body": {
+     "data": [
+      {
+       "server": "e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+       "event": "server:x",
+       "timestamp": "t"
+      }
+     ]
+    }
+   },
+   {
+    "name": "store",
+    "method": "POST",
+    "path": "/api/remote/activity",
+    "body": {
+     "data": [
+      {
+       "user": "579137eb-0b1f-4e50-9fe1-ce7b22d1d5b5",
+       "server": "e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+       "event": "server:console.command",
+       "metadata": {
+        "command": "say hi"
+       },
+       "ip": "10.0.0.5",
+       "timestamp": "2026-05-01T10:00:00.123456Z"
+      },
+      {
+       "user": null,
+       "server": "e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+       "event": "server:file.write",
+       "metadata": {
+        "files": [
+         "/a/b.txt",
+         "\u00fc"
+        ],
+        "z": 1.5,
+        "a": 10,
+        "empty": []
+       },
+       "ip": null,
+       "timestamp": "2026-05-01T10:00:01Z"
+      },
+      {
+       "user": null,
+       "server": "e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+       "event": "auth:login",
+       "metadata": {
+        "command": "say hi"
+       },
+       "ip": "10.0.0.5",
+       "timestamp": "2026-05-01T10:00:00.123456Z"
+      },
+      {
+       "user": null,
+       "server": "00000000-0000-4000-8000-000000000000",
+       "event": "server:console.command",
+       "metadata": {
+        "command": "say hi"
+       },
+       "ip": "10.0.0.5",
+       "timestamp": "2026-05-01T10:00:00.123456Z"
+      },
+      {
+       "user": null,
+       "server": "e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+       "event": "server:power.start",
+       "metadata": null,
+       "ip": "",
+       "timestamp": "not a time"
+      },
+      {
+       "user": "00000000-0000-4000-8000-000000000001",
+       "server": "e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+       "event": "server:sftp.write",
+       "metadata": {
+        "files": [
+         "x"
+        ]
+       },
+       "ip": "10.0.0.5",
+       "timestamp": "2026-05-01T12:00:00+02:00"
+      }
+     ]
+    }
+   },
+   {
+    "name": "activity log",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity?per_page=50",
+    "as": "admin"
+   },
+   {
+    "name": "missing user key",
+    "method": "POST",
+    "path": "/api/remote/activity",
+    "body": {
+     "data": [
+      {
+       "server": "e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+       "event": "server:x",
+       "metadata": null,
+       "timestamp": "2026-05-01T10:00:00Z"
+      }
+     ]
+    }
+   },
+   {
+    "name": "missing user key ignored event",
+    "method": "POST",
+    "path": "/api/remote/activity",
+    "body": {
+     "data": [
+      {
+       "server": "e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+       "event": "other",
+       "metadata": null,
+       "timestamp": "2026-05-01T10:00:00Z"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "scenario": "reset state",
+  "normalize": [
+   "timestamp",
+   "id"
+  ],
+  "before_sql": [
+   "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+   "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+   "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+   "DELETE FROM server_transfers WHERE server_id = 14",
+   "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+   "DELETE FROM activity_logs",
+   "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+   "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16",
+   "DELETE FROM backups WHERE id IN (901, 902)",
+   "INSERT INTO backups (id, server_id, uuid, is_successful, is_locked, name, ignored_files, disk, bytes, created_at, updated_at) VALUES (901, 14, '11111111-2222-4333-8444-555555555555', 1, 0, 'Restore Me', '[]', 'wings', 10, NOW(), NOW())",
+   "INSERT INTO activity_logs (id, event, ip, properties, timestamp) VALUES (5001, 'server:backup.restore-started', '127.0.0.1', '{\"name\":\"Restore Me\"}', '2026-01-01 00:00:00')",
+   "INSERT INTO activity_log_subjects (activity_log_id, subject_id, subject_type) VALUES (5001, 14, 'server'), (5001, 901, 'backup')"
+  ],
+  "steps": [
+   {
+    "name": "reset",
+    "method": "POST",
+    "path": "/api/remote/servers/reset",
+    "sql": [
+     "UPDATE servers SET status = 'restoring_backup' WHERE id = 14"
+    ]
+   },
+   {
+    "name": "activity",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity",
+    "as": "admin"
+   },
+   {
+    "name": "view",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "as": "admin"
+   },
+   {
+    "name": "reset installing",
+    "method": "POST",
+    "path": "/api/remote/servers/reset",
+    "sql": [
+     "UPDATE servers SET status = 'installing' WHERE id = 14"
+    ]
+   },
+   {
+    "name": "view installing reset",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "as": "admin"
+   },
+   {
+    "name": "reset suspended untouched",
+    "method": "POST",
+    "path": "/api/remote/servers/reset",
+    "sql": [
+     "UPDATE servers SET status = 'suspended' WHERE id = 14"
+    ]
+   },
+   {
+    "name": "view suspended",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "as": "admin"
+   },
+   {
+    "name": "cleanup",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "compare": false,
+    "sql": [
+     "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE id = 28",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE user_ssh_keys SET deleted_at = NOW() WHERE id = 1",
+     "DELETE FROM backups WHERE id IN (901, 902)"
+    ]
+   }
+  ]
+ },
+ {
+  "scenario": "backup status",
+  "normalize": [
+   "timestamp",
+   "created_at",
+   "completed_at",
+   "id"
+  ],
+  "before_sql": [
+   "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+   "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+   "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+   "DELETE FROM server_transfers WHERE server_id = 14",
+   "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+   "DELETE FROM activity_logs",
+   "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+   "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16",
+   "DELETE FROM backups WHERE id IN (901, 902)",
+   "INSERT INTO backups (id, server_id, uuid, is_successful, is_locked, name, ignored_files, disk, bytes, created_at, updated_at) VALUES (901, 14, '11111111-2222-4333-8444-555555555555', 0, 1, 'Nightly', '[]', 'wings', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+   "INSERT INTO backups (id, server_id, uuid, is_successful, is_locked, name, ignored_files, disk, bytes, created_at, updated_at) VALUES (902, 14, '22222222-2222-4333-8444-555555555555', 0, 1, 'Broken', '[]', 'wings', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00')"
+  ],
+  "steps": [
+   {
+    "name": "upload url without size",
+    "method": "GET",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555"
+   },
+   {
+    "name": "upload url size zero",
+    "method": "GET",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555?size=0"
+   },
+   {
+    "name": "upload url unknown",
+    "method": "GET",
+    "path": "/api/remote/backups/nope?size=10"
+   },
+   {
+    "name": "upload url wings adapter",
+    "method": "GET",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555?size=10"
+   },
+   {
+    "name": "status invalid",
+    "method": "POST",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555",
+    "body": {
+     "successful": true,
+     "size": "big",
+     "parts": [
+      {
+       "etag": 5
+      }
+     ]
+    }
+   },
+   {
+    "name": "status missing",
+    "method": "POST",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555",
+    "body": {}
+   },
+   {
+    "name": "status unknown",
+    "method": "POST",
+    "path": "/api/remote/backups/nope",
+    "body": {
+     "successful": false
+    }
+   },
+   {
+    "name": "status other node",
+    "method": "POST",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555",
+    "body": {
+     "successful": false
+    },
+    "sql": [
+     "UPDATE servers SET node_id = 17 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "complete",
+    "method": "POST",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555",
+    "body": {
+     "successful": true,
+     "checksum": "abc123",
+     "checksum_type": "sha1",
+     "size": 4096
+    },
+    "sql": [
+     "UPDATE servers SET node_id = 16 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "complete again",
+    "method": "POST",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555",
+    "body": {
+     "successful": false
+    }
+   },
+   {
+    "name": "upload url completed",
+    "method": "GET",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555?size=10"
+   },
+   {
+    "name": "fail",
+    "method": "POST",
+    "path": "/api/remote/backups/22222222-2222-4333-8444-555555555555",
+    "body": {
+     "successful": "0",
+     "checksum": "x",
+     "checksum_type": "y",
+     "size": 5
+    }
+   },
+   {
+    "name": "list",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "as": "admin"
+   },
+   {
+    "name": "activity",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity",
+    "as": "admin"
+   },
+   {
+    "name": "restore unknown",
+    "method": "POST",
+    "path": "/api/remote/backups/nope/restore",
+    "body": {
+     "successful": true
+    }
+   },
+   {
+    "name": "restore complete",
+    "method": "POST",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555/restore",
+    "body": {
+     "successful": true
+    },
+    "sql": [
+     "UPDATE servers SET status = 'restoring_backup' WHERE id = 14"
+    ]
+   },
+   {
+    "name": "view after restore",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37",
+    "as": "admin"
+   },
+   {
+    "name": "restore failed",
+    "method": "POST",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555/restore",
+    "body": {}
+   },
+   {
+    "name": "restore other node",
+    "method": "POST",
+    "path": "/api/remote/backups/11111111-2222-4333-8444-555555555555/restore",
+    "body": {},
+    "sql": [
+     "UPDATE servers SET node_id = 17 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "activity after restore",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity",
+    "as": "admin",
+    "sql": [
+     "UPDATE servers SET node_id = 16 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "cleanup",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "compare": false,
+    "sql": [
+     "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE id = 28",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE user_ssh_keys SET deleted_at = NOW() WHERE id = 1",
+     "DELETE FROM backups WHERE id IN (901, 902)"
+    ]
+   }
+  ]
+ },
+ {
+  "scenario": "sftp",
+  "normalize": [
+   "timestamp",
+   "id"
+  ],
+  "before_sql": [
+   "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+   "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+   "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+   "DELETE FROM server_transfers WHERE server_id = 14",
+   "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+   "DELETE FROM activity_logs",
+   "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+   "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16",
+   "UPDATE user_ssh_keys SET deleted_at = NULL WHERE id = 1"
+  ],
+  "steps": [
+   {
+    "name": "missing",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {}
+   },
+   {
+    "name": "bad type",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "Password123",
+     "type": "ssh"
+    }
+   },
+   {
+    "name": "no period",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "empty server",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "wrong password",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "nope"
+    }
+   },
+   {
+    "name": "owner",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "owner full uuid",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "CmpClient.e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+     "password": "Password123",
+     "type": "password"
+    }
+   },
+   {
+    "name": "unknown server",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.deadbeef",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "unknown user",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "ghost.e4dd7e37",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "subuser denied",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpsub.e4dd7e37",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "subuser allowed",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpsub.e4dd7e37",
+     "password": "Password123"
+    },
+    "sql": [
+     "UPDATE subusers SET permissions = '[\"file.sftp\",\"file.read\"]' WHERE id = 1"
+    ]
+   },
+   {
+    "name": "public key",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEX7dU9J2f7u5A1Mdznm8CmlL7Ws2FDU+jGKOxwYC6q6 test",
+     "type": "public_key"
+    }
+   },
+   {
+    "name": "public key other user",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpsub.e4dd7e37",
+     "password": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEX7dU9J2f7u5A1Mdznm8CmlL7Ws2FDU+jGKOxwYC6q6 test",
+     "type": "public_key"
+    }
+   },
+   {
+    "name": "public key garbage",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "ssh-ed25519 AAAA",
+     "type": "public_key"
+    }
+   },
+   {
+    "name": "public key not a key",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "hello",
+     "type": "public_key"
+    }
+   },
+   {
+    "name": "suspended",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "Password123"
+    },
+    "sql": [
+     "UPDATE servers SET status = 'suspended' WHERE id = 14"
+    ]
+   },
+   {
+    "name": "maintenance",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "Password123"
+    },
+    "sql": [
+     "UPDATE servers SET status = NULL WHERE id = 14",
+     "UPDATE nodes SET maintenance_mode = 1 WHERE id = 16"
+    ]
+   },
+   {
+    "name": "other node",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "Password123"
+    },
+    "sql": [
+     "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16",
+     "UPDATE servers SET node_id = 17 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "throttle 1",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "bad1"
+    },
+    "normalize": [
+     "detail"
+    ],
+    "sql": [
+     "UPDATE servers SET node_id = 16 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "throttle 2",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "bad2"
+    },
+    "normalize": [
+     "detail"
+    ]
+   },
+   {
+    "name": "throttled",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.e4dd7e37",
+     "password": "Password123"
+    },
+    "normalize": [
+     "detail"
+    ]
+   },
+   {
+    "name": "other server not throttled",
+    "method": "POST",
+    "path": "/api/remote/sftp/auth",
+    "body": {
+     "username": "cmpclient.deadbeef",
+     "password": "Password123"
+    }
+   },
+   {
+    "name": "account activity",
+    "method": "GET",
+    "path": "/api/client/account/activity",
+    "as": "client"
+   },
+   {
+    "name": "server activity",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity",
+    "as": "admin"
+   },
+   {
+    "name": "cleanup",
+    "method": "GET",
+    "path": "/api/remote/servers/e4dd7e37-2496-4b1d-b786-670ebe3131d2",
+    "compare": false,
+    "sql": [
+     "UPDATE server_variables SET variable_value = 'bungee.jar' WHERE id = 28",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE user_ssh_keys SET deleted_at = NOW() WHERE id = 1",
+     "UPDATE servers SET status = NULL, node_id = 16, allocation_id = 53 WHERE id = 14",
+     "UPDATE allocations SET server_id = NULL WHERE id IN (55, 56, 57)",
+     "UPDATE allocations SET server_id = 14 WHERE id IN (53, 54)",
+     "DELETE FROM server_transfers WHERE server_id = 14",
+     "UPDATE server_variables SET variable_value = 'bungeecord.jar' WHERE id = 28",
+     "DELETE FROM activity_logs",
+     "UPDATE subusers SET permissions = '[\"control.console\",\"websocket.connect\",\"file.read\"]' WHERE id = 1",
+     "UPDATE nodes SET maintenance_mode = 0 WHERE id = 16"
+    ]
+   }
+  ]
+ }
+]

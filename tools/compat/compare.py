@@ -29,7 +29,12 @@ import urllib.request
 def call(base, token, method, path, body=None):
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(base + path, data=data, method=method)
-    req.add_header("Authorization", "Bearer " + token)
+    if isinstance(token, tuple):
+        # ("raw", header): a literal Authorization header, or none at all.
+        if token[1] is not None:
+            req.add_header("Authorization", token[1])
+    else:
+        req.add_header("Authorization", "Bearer " + token)
     req.add_header("Accept", "application/json")
     req.add_header("Content-Type", "application/json")
     try:
@@ -124,8 +129,11 @@ def run_sql(statements):
 
 def token_for(step, token):
     """A step or case with "as": "name" uses the token given as
-    name=token in $COMPAT_TOKENS (comma separated)."""
+    name=token in $COMPAT_TOKENS (comma separated). "auth": "<header>" sends
+    that literal Authorization header instead, and "auth": null sends none."""
     import os
+    if "auth" in step:
+        return ("raw", step["auth"])
     if "as" not in step:
         return token
     pairs = dict(p.split("=", 1) for p in os.environ.get("COMPAT_TOKENS", "").split(",") if "=" in p)
