@@ -10,9 +10,10 @@
 # Existing Pterodactyl panel: Phoenix reuses its .env and database. Nothing
 # in Pterodactyl's database is changed or deleted, so you can switch back.
 #
-# When run in a terminal it asks what to do: install (or update), uninstall
-# or repair. --install, --uninstall and --repair skip that question; without
-# a terminal it installs.
+# When run in a terminal it asks what to do: install (or update), uninstall,
+# repair, or install Wings on this server and connect it to the panel.
+# --install, --uninstall, --repair, --install-wings and --remove-wings skip
+# that question; without a terminal it installs.
 #
 # Every question has a flag, so the script also works unattended; run it with
 # --help to see them.
@@ -51,6 +52,20 @@ DISABLE_PTERO="" # yes | no: switch off an existing Pterodactyl panel
 WIPE_DB=""       # yes | no: empty a database left over from an earlier install
 RESET_ADMIN=""   # yes | no: reset an administrator left over from an earlier install
 PTERO_MARKER="/var/lib/phoenix/.pterodactyl-disabled"
+
+# Wings on this server (see setup_wings).
+WINGS=""          # yes | no: also install Wings after installing Phoenix
+WINGS_VERSION="latest"
+WINGS_NAME=""
+WINGS_LOCATION=""
+WINGS_FQDN=""
+WINGS_PORT=""
+WINGS_SFTP_PORT="2022"
+WINGS_IP=""
+WINGS_ALLOCATIONS=""
+WINGS_BIN="/usr/local/bin/wings"
+WINGS_CONF="/etc/pterodactyl/config.yml"
+WINGS_MARKER="/var/lib/phoenix/.wings-installed"
 
 # ---- Output helpers ----
 
@@ -136,12 +151,30 @@ Usage: install.sh [options]
                            database to use (fresh installs)
   --admin-email, --admin-username, --admin-password
                            the first administrator (fresh installs)
+  --wings / --no-wings     also install Wings (Docker and the Pterodactyl
+                           daemon) on this server and connect it to the
+                           panel as a node (default: ask, or no with --yes)
+  --wings-version TAG      Wings release (default: latest)
+  --wings-name NAME        node name (default: the host name)
+  --wings-location SHORT   location, created if missing (default: local)
+  --wings-fqdn NAME        address browsers use to reach Wings (default: the
+                           panel's domain)
+  --wings-port N           Wings API port (default: 8080, or 8443 when the
+                           panel uses 8080)
+  --wings-sftp-port N      Wings SFTP port (default 2022)
+  --wings-ip ADDRESS       IP for game server ports (default: this server's)
+  --wings-ports LIST       game server ports, e.g. 25565-25575,27015
+                           (default 25565-25575)
   -y, --yes                accept the defaults for every question
   --install                install Phoenix, or update it if it is installed
   --uninstall              remove the Phoenix service, binary and nginx site
                            (keeps the database)
   --repair                 reinstall the binary, rewrite the service, fix file
                            permissions, run migrations and restart Phoenix
+  --install-wings          install Wings on this server and connect it to the
+                           installed panel (or repair it if it is connected)
+  --remove-wings           remove Wings from this server (keeps Docker and
+                           the server files)
   -h, --help               show this help
 EOF
 }
@@ -178,6 +211,18 @@ while [ $# -gt 0 ]; do
     --install) ACTION=install ;;
     --uninstall) ACTION=uninstall ;;
     --repair) ACTION=repair ;;
+    --install-wings) ACTION=wings ;;
+    --remove-wings) ACTION=remove-wings ;;
+    --wings) WINGS=yes ;;
+    --no-wings) WINGS=no ;;
+    --wings-version) WINGS_VERSION=$2; shift ;;
+    --wings-name) WINGS_NAME=$2; shift ;;
+    --wings-location) WINGS_LOCATION=$2; shift ;;
+    --wings-fqdn) WINGS_FQDN=$2; shift ;;
+    --wings-port) WINGS_PORT=$2; shift ;;
+    --wings-sftp-port) WINGS_SFTP_PORT=$2; shift ;;
+    --wings-ip) WINGS_IP=$2; shift ;;
+    --wings-ports) WINGS_ALLOCATIONS=$2; shift ;;
     -h | --help) usage; exit 0 ;;
     *) usage; die "unknown option $1" ;;
   esac
@@ -231,6 +276,362 @@ random_password() { tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-32}" || tru
 
 printf '\n%s  Phoenix%s — a modern panel for Pterodactyl Wings\n\n' "$C_BOLD$C_ORANGE" "$C_RESET"
 
+phx() { "$PREFIX/phoenix" -env "$ENV_FILE" "$@"; }
+
+env_value() { grep -E "^$1=" "$2" 2>/dev/null | tail -n1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
+
+# ---- Wings (the Pterodactyl daemon) on this server ----
+
+wings_present() { [ -x "$WINGS_BIN" ] || [ -f "$WINGS_CONF" ] || [ -f /etc/systemd/system/wings.service ]; }
+
+port_in_use() { # port_in_use port
+  command -v ss >/dev/null || return 1
+  [ -n "$(ss -Hltn "sport = :$1" 2>/dev/null)" ]
+}
+
+primary_ip() {
+  local ip
+  ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}')
+  [ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  printf '%s' "$ip"
+}
+
+panel_port() { local l; l=$(env_value PHOENIX_LISTEN "$ENV_FILE"); l=${l##*:}; printf '%s' "${l:-8080}"; }
+
+# The node commands arrived after release 1.1.1.
+phx_has_node_commands() { phx help 2>&1 | grep -q 'node:make'; }
+
+install_docker() {
+  if command -v docker >/dev/null; then
+    systemctl enable --now docker >/dev/null 2>&1 || true
+    ok "Docker is installed ($(docker --version 2>/dev/null | sed 's/^Docker version //; s/,.*//'))"
+    return
+  fi
+  info "Installing Docker"
+  need curl curl
+  if [ "$PKG" = apt ]; then
+    curl -fsSL https://get.docker.com/ | CHANNEL=stable sh >/dev/null 2>&1 || die "Docker could not be installed; see https://docs.docker.com/engine/install/"
+  else
+    local repo=centos
+    case "$OS_ID" in fedora) repo=fedora ;; rhel) repo=rhel ;; esac
+    dnf install -y -q dnf-plugins-core >/dev/null 2>&1 || true
+    dnf config-manager --add-repo "https://download.docker.com/linux/$repo/docker-ce.repo" >/dev/null 2>&1 ||
+      dnf config-manager addrepo --from-repofile="https://download.docker.com/linux/$repo/docker-ce.repo" >/dev/null 2>&1 || true
+    pkg_install docker-ce docker-ce-cli containerd.io || die "Docker could not be installed; see https://docs.docker.com/engine/install/"
+  fi
+  systemctl enable --now docker >/dev/null 2>&1 || die "Docker was installed but does not start; see 'journalctl -u docker -n 50'"
+  ok "Installed Docker"
+}
+
+install_wings_binary() {
+  local tmp
+  tmp=$(mktemp -d)
+  need curl curl
+  info "Downloading Wings ($WINGS_VERSION, linux-$ARCH)"
+  local base="https://github.com/pterodactyl/wings/releases/latest/download"
+  [ "$WINGS_VERSION" != latest ] && base="https://github.com/pterodactyl/wings/releases/download/$WINGS_VERSION"
+  if ! curl -fsSL "$base/wings_linux_$ARCH" -o "$tmp/wings"; then rm -rf "$tmp"; die "could not download Wings from $base"; fi
+  # Replacing a running binary in place fails with "text file busy".
+  install -m 0755 "$tmp/wings" "$WINGS_BIN.new" && mv -f "$WINGS_BIN.new" "$WINGS_BIN"
+  rm -rf "$tmp"
+  ok "Installed $("$WINGS_BIN" --version 2>/dev/null | head -n1 || echo Wings)"
+}
+
+write_wings_service() {
+  # The unit from Pterodactyl's documentation.
+  cat >/etc/systemd/system/wings.service <<EOF
+[Unit]
+Description=Pterodactyl Wings Daemon
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+User=root
+WorkingDirectory=/etc/pterodactyl
+LimitNOFILE=4096
+PIDFile=/var/run/wings/daemon.pid
+ExecStart=$WINGS_BIN
+Restart=on-failure
+StartLimitInterval=180
+StartLimitBurst=30
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+}
+
+# Wings reads its certificate once at start, so restart it when certbot renews.
+write_wings_renew_hook() {
+  [ -d /etc/letsencrypt ] || return 0
+  install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
+  cat >/etc/letsencrypt/renewal-hooks/deploy/phoenix-wings.sh <<'EOF'
+#!/bin/sh
+# Added by the Phoenix installer: Wings loads its certificate only at start.
+systemctl try-restart wings
+EOF
+  chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/phoenix-wings.sh
+}
+
+open_firewall() { # open_firewall port... (tcp; ranges as 25565-25575 are tcp and udp)
+  local p
+  if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
+    for p in "$@"; do
+      case "$p" in
+        *-*) ufw allow "${p/-/:}/tcp" >/dev/null; ufw allow "${p/-/:}/udp" >/dev/null ;;
+        *) ufw allow "$p/tcp" >/dev/null ;;
+      esac
+    done
+    ok "Opened ports $* in ufw"
+  elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+    for p in "$@"; do
+      firewall-cmd --permanent --add-port="$p/tcp" >/dev/null
+      case "$p" in *-*) firewall-cmd --permanent --add-port="$p/udp" >/dev/null ;; esac
+    done
+    firewall-cmd --reload >/dev/null
+    ok "Opened ports $* in firewalld"
+  fi
+}
+
+# yaml_get a.b.c: a value from Wings' config.yml (two-space indents, as
+# Wings and the panel write it).
+yaml_get() {
+  awk -v want="$1" '
+    /^[[:space:]]*(#|$)/ {next}
+    {
+      match($0, /^ */); lvl = int(RLENGTH / 2); line = substr($0, RLENGTH + 1)
+      if (line ~ /^- /) next
+      key = line; sub(/:.*/, "", key)
+      val = ""; if (index(line, ":")) val = substr(line, index(line, ":") + 1)
+      sub(/^[[:space:]]+/, "", val); sub(/[[:space:]]+$/, "", val)
+      path[lvl] = key; p = path[0]; for (i = 1; i <= lvl; i++) p = p "." path[i]
+      if (p == want) { gsub(/^["\047]|["\047]$/, "", val); print val; exit }
+    }' "$WINGS_CONF" 2>/dev/null
+}
+
+# start_wings: (re)start Wings and wait until it answers with this node's
+# token, which is what the panel does to show the node as online.
+start_wings() {
+  systemctl enable wings >/dev/null 2>&1
+  systemctl restart wings
+  local host port scheme=http code="" shown
+  host=$(yaml_get api.host)
+  port=$(yaml_get api.port)
+  port=${port:-8080}
+  [ "$(yaml_get api.ssl.enabled)" = true ] && scheme=https
+  case "$host" in "" | 0.0.0.0 | "::" | "[::]") host=127.0.0.1 ;; esac
+  shown=${WINGS_FQDN:-$host}
+  for _ in $(seq 1 30); do
+    code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 3 -H "Authorization: Bearer $(yaml_get token_id).$(yaml_get token)" \
+      -H 'Accept: application/json' "$scheme://$host:$port/api/system" 2>/dev/null || true)
+    if [ "$code" = 200 ]; then
+      ok "Wings is running and answers on $scheme://$shown:$port"
+      return 0
+    fi
+    sleep 1
+  done
+  warn "Wings did not answer on $scheme://$shown:$port within 30 seconds (last status ${code:-none}); see 'journalctl -u wings -n 50'"
+  return 1
+}
+
+# Point Wings at this panel when its config.yml still names another address.
+fix_wings_remote() {
+  local url remote
+  url=$(env_value APP_URL "$ENV_FILE")
+  url=${url%/}
+  remote=$(yaml_get remote)
+  remote=${remote%/}
+  [ -n "$url" ] && [ -n "$remote" ] && [ "$url" != "$remote" ] || return 0
+  warn "Wings sends its updates to $remote, but the panel's address is $url"
+  local fix=""
+  yes_no fix "Point Wings at $url" yes
+  if [ "$fix" = yes ]; then
+    cp -p "$WINGS_CONF" "$WINGS_CONF.bak-phoenix"
+    sed -i "s#^remote:.*#remote: $url#" "$WINGS_CONF"
+    ok "Wings now uses $url (the old config is in $WINGS_CONF.bak-phoenix)"
+  fi
+}
+
+# Repair: Docker running, Wings binary and service in place, pointed at this
+# panel, restarted. Only replaces a binary and unit this installer created.
+repair_wings() {
+  info "Repairing Wings"
+  install_docker
+  if [ -f "$WINGS_MARKER" ] || [ ! -x "$WINGS_BIN" ]; then
+    install_wings_binary
+  fi
+  if [ -f "$WINGS_MARKER" ] || ! systemctl cat wings >/dev/null 2>&1; then
+    write_wings_service
+    ok "Rewrote the wings service"
+  fi
+  [ -f "$WINGS_CONF" ] || { warn "$WINGS_CONF is missing; choose Wings in this installer to connect it again"; return 1; }
+  chmod 0600 "$WINGS_CONF"
+  fix_wings_remote
+  start_wings
+}
+
+setup_wings() {
+  [ -x "$PREFIX/phoenix" ] && [ -f "$ENV_FILE" ] || die "install Phoenix first: Wings is connected to the panel on this server"
+  if ! phx_has_node_commands; then
+    warn "This Phoenix release cannot create nodes yet. Update Phoenix (or run this installer with --from-source), then choose Wings again"
+    return 1
+  fi
+  case "$(systemd-detect-virt 2>/dev/null || true)" in
+    openvz | lxc | lxc-libvirt) warn "This server is an $(systemd-detect-virt) container; Docker, and so Wings, often does not work in one. Pterodactyl recommends a KVM or dedicated server." ;;
+  esac
+
+  # Wings already set up here (for example by Pterodactyl).
+  if [ -f "$WINGS_CONF" ]; then
+    local uuid
+    uuid=$(yaml_get uuid)
+    if [ -n "$uuid" ] && phx node:list 2>/dev/null | awk -v u="$uuid" '$2 == u {f = 1} END {exit !f}'; then
+      info "Wings on this server is already a node of this panel ($(phx node:list | awk -v u="$uuid" '$2 == u {$1 = $2 = ""; sub(/^ +/, ""); print}'))"
+      repair_wings
+      return
+    fi
+    warn "Wings on this server ($WINGS_CONF) belongs to a node this panel does not know, probably from another panel."
+    warn "A new node takes its place: game servers it runs keep their files in /var/lib/pterodactyl but will not show in Phoenix."
+    local replace=""
+    yes_no replace "Replace its configuration with a new node in Phoenix (the old one is backed up)" no
+    [ "$replace" = yes ] || { warn "Left Wings as it is"; return 1; }
+  fi
+
+  local url panel_scheme panel_host
+  url=$(env_value APP_URL "$ENV_FILE")
+  panel_scheme=${url%%://*}
+  panel_host=${url#*://}
+  panel_host=${panel_host%%/*}
+  panel_host=${panel_host%%:*}
+
+  info "Setting up Wings on this server"
+  ask WINGS_NAME "Node name" "$(hostname -s 2>/dev/null || echo local)"
+  ask WINGS_LOCATION "Location short code (created if missing)" "local"
+  ask WINGS_FQDN "Address browsers use to reach Wings (domain or IP)" "$panel_host"
+  local scheme=http
+  if [ "$panel_scheme" = https ]; then
+    # An https panel can only talk to Wings over https (browsers block ws://
+    # from https pages), so Wings needs a certificate for its address.
+    if [[ "$WINGS_FQDN" =~ ^[0-9.]+$ ]]; then
+      warn "The panel uses https but Wings would be reached by IP address, which no certificate covers; the server console will not connect from the panel. Use a domain name for Wings."
+    else
+      local live="/etc/letsencrypt/live/$WINGS_FQDN"
+      if [ ! -f "$live/fullchain.pem" ] && command -v certbot >/dev/null; then
+        info "Requesting a Let's Encrypt certificate for $WINGS_FQDN"
+        if command -v nginx >/dev/null && systemctl is-active nginx >/dev/null 2>&1; then
+          certbot certonly --nginx --non-interactive --agree-tos --register-unsafely-without-email -d "$WINGS_FQDN" >/dev/null 2>&1 || true
+        elif ! port_in_use 80; then
+          certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email -d "$WINGS_FQDN" >/dev/null 2>&1 || true
+        fi
+      fi
+      if [ -f "$live/fullchain.pem" ]; then
+        scheme=https
+        ok "Wings uses the certificate in $live"
+      else
+        warn "No certificate for $WINGS_FQDN in $live, so Wings uses http and the server console will not connect from the https panel. Get one with 'certbot certonly --nginx -d $WINGS_FQDN', then choose Wings in this installer again."
+      fi
+    fi
+  fi
+
+  # Phoenix itself listens on 8080 by default, Wings' usual port.
+  local def_port="" p
+  for p in 8080 8443 8444 8445 8081; do
+    [ "$p" = "$(panel_port)" ] && continue
+    port_in_use "$p" && continue
+    def_port=$p
+    break
+  done
+  ask WINGS_PORT "Wings port" "${def_port:-8443}"
+  [ "$WINGS_PORT" != "$(panel_port)" ] || die "port $WINGS_PORT is the panel's own port; choose another with --wings-port"
+  if port_in_use "$WINGS_PORT" && ! systemctl is-active wings >/dev/null 2>&1; then
+    die "port $WINGS_PORT is in use; choose another with --wings-port"
+  fi
+  if port_in_use "$WINGS_SFTP_PORT" && ! systemctl is-active wings >/dev/null 2>&1; then
+    die "port $WINGS_SFTP_PORT (Wings' SFTP) is in use; choose another with --wings-sftp-port"
+  fi
+  ask WINGS_IP "IP address for game server ports" "$(primary_ip)"
+  ask WINGS_ALLOCATIONS "Game server ports (e.g. 25565-25575,27015)" "25565-25575"
+
+  install_docker
+  install_wings_binary
+  install -d -m 0755 /etc/pterodactyl /var/lib/pterodactyl/volumes
+
+  local mem disk
+  mem=$(awk '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo)
+  disk=$(df -Pm /var/lib/pterodactyl | awk 'NR == 2 {print $4}')
+
+  # Create the location (it may exist already), the node and its allocations.
+  local out
+  out=$(phx location:make --no-interaction --short "$WINGS_LOCATION" --long "This server" 2>&1) ||
+    case "$out" in *"already exists"*) ;; *) printf '%s\n' "$out" >&2; die "could not create the location $WINGS_LOCATION" ;; esac
+  local node_id
+  node_id=$(phx node:make --no-interaction --print-id --name "$WINGS_NAME" --location "$WINGS_LOCATION" \
+    --fqdn "$WINGS_FQDN" --scheme "$scheme" --memory "${mem:-1024}" --disk "${disk:-10240}" \
+    --daemon-listen "$WINGS_PORT" --daemon-sftp "$WINGS_SFTP_PORT") || die "could not create the node"
+  ok "Created node $WINGS_NAME (ID $node_id) in location $WINGS_LOCATION"
+  local alias_flag=()
+  [[ "$WINGS_FQDN" =~ ^[0-9.]+$ ]] || alias_flag=(--alias "$WINGS_FQDN")
+  if phx allocation:make --no-interaction --node "$node_id" --ip "$WINGS_IP" --ports "$WINGS_ALLOCATIONS" "${alias_flag[@]}" >/dev/null; then
+    ok "Added ports $WINGS_ALLOCATIONS on $WINGS_IP"
+  else
+    warn "could not add the ports $WINGS_ALLOCATIONS; add them under Admin > Nodes > $WINGS_NAME > Allocation"
+  fi
+
+  # Write config.yml straight from the panel.
+  if [ -f "$WINGS_CONF" ]; then
+    cp -p "$WINGS_CONF" "$WINGS_CONF.bak-phoenix-$(date +%Y%m%d%H%M%S)"
+    ok "Backed up the old Wings configuration next to $WINGS_CONF"
+  fi
+  local tmpconf
+  tmpconf=$(mktemp /etc/pterodactyl/.config.XXXXXX)
+  phx node:configuration --format yaml "$node_id" >"$tmpconf" || { rm -f "$tmpconf"; die "could not write the Wings configuration"; }
+  chmod 0600 "$tmpconf"
+  mv -f "$tmpconf" "$WINGS_CONF"
+  ok "Wrote $WINGS_CONF"
+  [ "$scheme" = https ] && write_wings_renew_hook
+
+  local alloc_list=()
+  IFS=, read -ra alloc_list <<<"$WINGS_ALLOCATIONS"
+  open_firewall "$WINGS_PORT" "$WINGS_SFTP_PORT" "${alloc_list[@]}"
+  write_wings_service
+  install -d -m 0755 "$(dirname "$WINGS_MARKER")"
+  printf '%s\n' "$(yaml_get uuid)" >"$WINGS_MARKER"
+  if start_wings; then
+    WINGS_DONE="$scheme://$WINGS_FQDN:$WINGS_PORT (node $WINGS_NAME, SFTP port $WINGS_SFTP_PORT)"
+  else
+    WINGS_DONE="installed, but not answering yet: see 'journalctl -u wings -n 50'"
+  fi
+}
+
+# remove_wings [panel]: stop and remove Wings; with "panel", also offer to
+# delete its node from Phoenix. Docker and server files stay.
+remove_wings() {
+  if [ ! -f "$WINGS_MARKER" ] && wings_present; then
+    warn "This Wings was not installed by the Phoenix installer (it may be Pterodactyl's)"
+  fi
+  info "Removing Wings"
+  local uuid
+  uuid=$(yaml_get uuid)
+  systemctl disable --now wings >/dev/null 2>&1 || true
+  rm -f /etc/systemd/system/wings.service "$WINGS_BIN" /etc/letsencrypt/renewal-hooks/deploy/phoenix-wings.sh
+  systemctl daemon-reload
+  if [ -f "$WINGS_CONF" ]; then
+    mv -f "$WINGS_CONF" "$WINGS_CONF.removed-by-phoenix"
+    ok "Moved the Wings configuration to $WINGS_CONF.removed-by-phoenix"
+  fi
+  if [ "${1:-}" = panel ] && [ -n "$uuid" ] && [ -x "$PREFIX/phoenix" ] && [ -f "$ENV_FILE" ] && phx_has_node_commands &&
+    phx node:list 2>/dev/null | awk -v u="$uuid" '$2 == u {f = 1} END {exit !f}'; then
+    local del=""
+    yes_no del "Also delete this node from the panel (only works when it has no servers)" yes
+    if [ "$del" = yes ]; then
+      if out=$(phx node:delete --no-interaction "$uuid" 2>&1); then ok "Deleted the node from the panel"; else warn "${out#phoenix: }"; fi
+    fi
+  fi
+  rm -f "$WINGS_MARKER"
+  ok "Wings removed. Docker, its containers and the server files in /var/lib/pterodactyl were kept."
+}
+
 # ---- What to do ----
 
 if [ -z "$ACTION" ]; then
@@ -243,7 +644,13 @@ if [ -z "$ACTION" ]; then
       printf '  1) Install\n' >"$TTY"
     fi
     printf '  2) Uninstall   %sremove the service, binary and nginx site; keeps the database%s\n' "$C_DIM" "$C_RESET" >"$TTY"
-    printf '  3) Repair      %sreinstall the binary and service, fix permissions, restart%s\n\n' "$C_DIM" "$C_RESET" >"$TTY"
+    printf '  3) Repair      %sreinstall the binary and service, fix permissions, restart%s\n' "$C_DIM" "$C_RESET" >"$TTY"
+    if wings_present; then
+      printf '  4) Wings       %scheck Wings on this server is connected to the panel, and repair it%s\n' "$C_DIM" "$C_RESET" >"$TTY"
+      printf '  5) Remove Wings %sstop and remove Wings; keeps Docker and server files%s\n\n' "$C_DIM" "$C_RESET" >"$TTY"
+    else
+      printf '  4) Wings       %sinstall Docker and Wings here and connect them to the panel as a node%s\n\n' "$C_DIM" "$C_RESET" >"$TTY"
+    fi
     choice=""
     while :; do
       ask choice "Choose an option" 1
@@ -251,7 +658,9 @@ if [ -z "$ACTION" ]; then
         1 | install | update) ACTION=install ;;
         2 | uninstall) ACTION=uninstall ;;
         3 | repair) ACTION=repair ;;
-        *) warn "enter 1, 2 or 3"; choice=""; continue ;;
+        4 | wings) ACTION=wings ;;
+        5 | remove-wings) if wings_present; then ACTION=remove-wings; else warn "Wings is not installed here"; choice=""; continue; fi ;;
+        *) warn "enter a number from the list"; choice=""; continue ;;
       esac
       break
     done
@@ -259,6 +668,31 @@ if [ -z "$ACTION" ]; then
   else
     ACTION=install
   fi
+fi
+
+# ---- Wings only ----
+
+if [ "$ACTION" = wings ]; then
+  WINGS_DONE=""
+  setup_wings || exit 1
+  if [ -n "$WINGS_DONE" ]; then
+    printf '\n%sWings is connected.%s\n\n  Node:    %s\n' "$C_BOLD$C_GREEN" "$C_RESET" "$WINGS_DONE"
+    printf '  Ports:   %s on %s for game servers\n' "$WINGS_ALLOCATIONS" "$WINGS_IP"
+    printf '  Config:  %s\n  Logs:    journalctl -u wings -f\n' "$WINGS_CONF"
+    printf '  Open the Wings, SFTP and game ports in any firewall outside this server (cloud security groups).\n\n'
+  fi
+  exit 0
+fi
+
+if [ "$ACTION" = remove-wings ]; then
+  wings_present || { ok "Wings is not installed here"; exit 0; }
+  if [ -n "$TTY" ] && [ "$ASSUME_YES" != yes ]; then
+    confirm=""
+    yes_no confirm "Remove Wings from this server (game servers stop being managed)" no
+    [ "$confirm" = yes ] || die "cancelled; nothing was changed"
+  fi
+  remove_wings panel
+  exit 0
 fi
 
 # ---- Uninstall ----
@@ -271,6 +705,11 @@ if [ "$ACTION" = uninstall ]; then
     confirm=""
     yes_no confirm "Remove Phoenix from this server" no
     [ "$confirm" = yes ] || die "cancelled; nothing was changed"
+  fi
+  if [ -f "$WINGS_MARKER" ] && wings_present; then
+    rm_wings=""
+    yes_no rm_wings "Also remove Wings, which this installer set up (keeps Docker and the server files)" no
+    [ "$rm_wings" = yes ] && remove_wings
   fi
   info "Removing Phoenix"
   systemctl disable --now "$SERVICE" >/dev/null 2>&1 || true
@@ -356,8 +795,6 @@ install_binary() {
   ok "Installed $("$PREFIX/phoenix" version)"
 }
 
-phx() { "$PREFIX/phoenix" -env "$ENV_FILE" "$@"; }
-
 write_service() {
 cat >"/etc/systemd/system/$SERVICE.service" <<EOF
 [Unit]
@@ -387,8 +824,6 @@ ensure_user() {
     useradd --system --home-dir /var/lib/phoenix --create-home --shell /usr/sbin/nologin "$RUN_USER"
   fi
 }
-
-env_value() { grep -E "^$1=" "$2" 2>/dev/null | tail -n1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
 
 wait_healthy() { # wait_healthy port
   for _ in $(seq 1 20); do
@@ -469,6 +904,9 @@ if [ "$ACTION" = repair ]; then
   else
     warn "Phoenix did not answer on port ${port:-8080}; see 'journalctl -u $SERVICE -n 50'"
     exit 1
+  fi
+  if [ -f "$WINGS_MARKER" ] || systemctl cat wings >/dev/null 2>&1; then
+    repair_wings || exit 1
   fi
   exit 0
 fi
@@ -574,6 +1012,14 @@ if [ "$MODE" = fresh ]; then
   ask ADMIN_EMAIL "Administrator e-mail" ""
   ask ADMIN_USER "Administrator username" "admin"
   ask_secret ADMIN_PASSWORD "Administrator password (8+ characters, upper and lower case, a number; empty to generate one)"
+fi
+
+if wings_present; then
+  yes_no WINGS "Wings is on this server: check it is connected to Phoenix, and repair it" yes
+elif [ "$ASSUME_YES" = yes ] || [ -z "$TTY" ]; then
+  WINGS=${WINGS:-no}
+else
+  yes_no WINGS "Also install Wings (with Docker) on this server and connect it to the panel" yes
 fi
 
 # ---- System user and binary ----
@@ -731,9 +1177,15 @@ EOF
   fi
 fi
 
-# ---- Done ----
+# ---- Wings ----
 
 wait_healthy "$PORT" || true
+WINGS_DONE=""
+if [ "$WINGS" = yes ]; then
+  setup_wings || warn "Wings is not connected; run this installer again and choose Wings once the problem above is fixed"
+fi
+
+# ---- Done ----
 
 printf '\n%sPhoenix is ready.%s\n\n' "$C_BOLD$C_GREEN" "$C_RESET"
 printf '  Panel:   %s\n' "$URL"
@@ -745,6 +1197,10 @@ else
   printf '  Sign in with your Pterodactyl account. Wings needs no changes'
   [ "$USE_NGINX" = yes ] && printf ' as long as the panel keeps its address'
   printf '.\n'
+fi
+if [ -n "$WINGS_DONE" ]; then
+  printf '  Wings:   %s\n' "$WINGS_DONE"
+  printf '           ports %s on %s; open them, the Wings and SFTP ports in any outside firewall\n' "$WINGS_ALLOCATIONS" "$WINGS_IP"
 fi
 printf '  Config:  %s\n' "$ENV_FILE"
 printf '  Logs:    journalctl -u %s -f\n' "$SERVICE"
