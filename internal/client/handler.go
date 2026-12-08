@@ -129,6 +129,22 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Post("/settings/reinstall", h.w(h.reinstallServer))
 	r.Put("/settings/docker-image", h.w(h.setDockerImage))
 
+	r.Route("/files", func(r chi.Router) {
+		r.Get("/list", h.w(h.listFiles))
+		r.Get("/contents", h.w(h.fileContents))
+		r.Get("/download", h.w(h.downloadFile))
+		r.Put("/rename", h.w(h.renameFiles))
+		r.Post("/copy", h.w(h.copyFile))
+		r.Post("/write", h.w(h.writeFile))
+		r.Post("/compress", h.w(h.compressFiles))
+		r.Post("/decompress", h.w(h.decompressFile))
+		r.Post("/delete", h.w(h.deleteFiles))
+		r.Post("/create-folder", h.w(h.createFolder))
+		r.Post("/chmod", h.w(h.chmodFiles))
+		r.With(resourceLimit("filepull", 5, 10*time.Minute)).Post("/pull", h.w(h.pullFile))
+		r.Get("/upload", h.w(h.uploadURL))
+	})
+
 	r.Route("/schedules", func(r chi.Router) {
 		r.Get("/", h.w(h.listSchedules))
 		r.With(resourceLimit("schedule", 2, time.Minute)).Post("/", h.w(h.storeSchedule))

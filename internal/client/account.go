@@ -679,9 +679,21 @@ func (h *Handler) activityPage(w http.ResponseWriter, r *http.Request, subjectTy
 	if err := h.DB.GetContext(r.Context(), &total, "SELECT COUNT(*)"+from, args...); err != nil {
 		return err
 	}
-	var rows []models.ActivityLog
-	if err := h.DB.SelectContext(r.Context(), &rows, "SELECT activity_logs.*"+from+lq.OrderSQL("")+lq.LimitSQL(), args...); err != nil {
+	// The same select list and ORDER BY as Laravel's morphToMany query, so
+	// MySQL breaks timestamp ties the same way.
+	var pivoted []struct {
+		models.ActivityLog
+		PivotSubjectID     uint64 `db:"pivot_subject_id"`
+		PivotActivityLogID uint64 `db:"pivot_activity_log_id"`
+		PivotSubjectType   string `db:"pivot_subject_type"`
+	}
+	order := strings.ReplaceAll(lq.OrderSQL(""), "activity_logs.timestamp", "`timestamp`")
+	if err := h.DB.SelectContext(r.Context(), &pivoted, "SELECT activity_logs.*, activity_log_subjects.subject_id AS pivot_subject_id, activity_log_subjects.activity_log_id AS pivot_activity_log_id, activity_log_subjects.subject_type AS pivot_subject_type"+from+order+lq.LimitSQL(), args...); err != nil {
 		return err
+	}
+	rows := make([]models.ActivityLog, len(pivoted))
+	for i := range pivoted {
+		rows[i] = pivoted[i].ActivityLog
 	}
 	viewer := user(r)
 	inc := api.ParseIncludes(r.URL.Query().Get("include"))

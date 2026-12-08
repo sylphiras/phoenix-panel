@@ -1,0 +1,244 @@
+[
+ {
+  "name": "list",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/list?directory=/",
+  "normalize": []
+ },
+ {
+  "name": "list default",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/list",
+  "normalize": [
+   "created_at",
+   "modified_at"
+  ]
+ },
+ {
+  "name": "list as subuser",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/list",
+  "as": "sub",
+  "normalize": [
+   "created_at",
+   "modified_at"
+  ]
+ },
+ {
+  "name": "contents",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/contents?file=/server.properties"
+ },
+ {
+  "name": "contents missing param",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/contents"
+ },
+ {
+  "name": "contents too big",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/contents?file=/big.log"
+ },
+ {
+  "name": "contents wings 404",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/contents?file=/missing.txt"
+ },
+ {
+  "name": "contents as subuser denied",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/contents?file=/a",
+  "as": "sub"
+ },
+ {
+  "name": "download",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/download?file=%2Fsome%20file.txt",
+  "normalize": [
+   "url"
+  ]
+ },
+ {
+  "name": "upload",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/files/upload",
+  "normalize": [
+   "url"
+  ]
+ },
+ {
+  "name": "rename invalid",
+  "method": "PUT",
+  "path": "/api/client/servers/e4dd7e37/files/rename",
+  "body": {
+   "files": [
+    {
+     "to": "b"
+    },
+    "x"
+   ]
+  }
+ },
+ {
+  "name": "rename",
+  "method": "PUT",
+  "path": "/api/client/servers/e4dd7e37/files/rename",
+  "body": {
+   "root": "/",
+   "files": [
+    {
+     "to": "b.txt",
+     "from": "a.txt"
+    }
+   ]
+  }
+ },
+ {
+  "name": "copy invalid",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/copy",
+  "body": {}
+ },
+ {
+  "name": "copy",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/copy",
+  "body": {
+   "location": "/a.txt"
+  }
+ },
+ {
+  "name": "compress invalid",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/compress",
+  "body": {
+   "files": "x"
+  }
+ },
+ {
+  "name": "compress",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/compress",
+  "body": {
+   "root": "/",
+   "files": [
+    "a.txt",
+    "plugins"
+   ]
+  }
+ },
+ {
+  "name": "decompress",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/decompress",
+  "body": {
+   "file": "archive.tar.gz"
+  }
+ },
+ {
+  "name": "delete invalid",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/delete",
+  "body": {
+   "files": [
+    1
+   ]
+  }
+ },
+ {
+  "name": "delete",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/delete",
+  "body": {
+   "root": null,
+   "files": [
+    "a.txt"
+   ]
+  }
+ },
+ {
+  "name": "create folder invalid",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/create-folder",
+  "body": {}
+ },
+ {
+  "name": "create folder",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/create-folder",
+  "body": {
+   "root": "/plugins",
+   "name": "new"
+  }
+ },
+ {
+  "name": "create folder no root",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/create-folder",
+  "body": {
+   "name": "new"
+  }
+ },
+ {
+  "name": "chmod invalid",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/chmod",
+  "body": {
+   "root": "/",
+   "files": [
+    {
+     "file": "a",
+     "mode": "abc"
+    }
+   ]
+  }
+ },
+ {
+  "name": "chmod",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/chmod",
+  "body": {
+   "root": "/",
+   "files": [
+    {
+     "file": "a",
+     "mode": 755
+    }
+   ]
+  }
+ },
+ {
+  "name": "pull invalid",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/pull",
+  "body": {
+   "url": "not a url",
+   "use_header": "maybe"
+  }
+ },
+ {
+  "name": "pull",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/pull",
+  "body": {
+   "url": "https://example.com/file.jar",
+   "directory": "/plugins",
+   "use_header": true
+  }
+ },
+ {
+  "name": "write missing file",
+  "method": "POST",
+  "path": "/api/client/servers/e4dd7e37/files/write"
+ },
+ {
+  "name": "activity",
+  "method": "GET",
+  "path": "/api/client/servers/e4dd7e37/activity?per_page=12",
+  "normalize": [
+   "timestamp",
+   "ip",
+   "pagination"
+  ]
+ }
+]

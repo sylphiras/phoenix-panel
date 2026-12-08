@@ -149,6 +149,10 @@ type nodeAttrs struct {
 	DaemonBase         string  `json:"daemon_base"`
 	CreatedAt          *string `json:"created_at"`
 	UpdatedAt          *string `json:"updated_at"`
+	// SumMemory and SumDisk are the extra columns FindViableNodesService
+	// selects; MySQL returns the DECIMAL sums as strings.
+	SumMemory *string `json:"sum_memory,omitempty"`
+	SumDisk   *string `json:"sum_disk,omitempty"`
 	// Mounts appears only after an update, where Pterodactyl has loaded the
 	// relation while building the Wings configuration.
 	Mounts             *[]*orderedmap.Map `json:"mounts,omitempty"`
@@ -156,17 +160,27 @@ type nodeAttrs struct {
 }
 
 func (t *tctx) node(n *models.Node, inc api.Includes) (api.Item, error) {
+	return t.nodeWithSums(n, inc, nil)
+}
+
+// nodeWithSums is node with the sum_memory and sum_disk columns of a
+// deployable node query.
+func (t *tctx) nodeWithSums(n *models.Node, inc api.Includes, sums *[2]string) (api.Item, error) {
 	var res allocatedResources
 	if err := t.h.DB.GetContext(t.ctx, &res, "SELECT CAST(COALESCE(SUM(memory),0) AS SIGNED) AS memory, CAST(COALESCE(SUM(disk),0) AS SIGNED) AS disk FROM servers WHERE node_id = ?", n.ID); err != nil {
 		return api.Item{}, err
 	}
-	it := api.NewItem("node", nodeAttrs{
+	attrs := nodeAttrs{
 		ID: n.ID, UUID: n.UUID, Public: n.Public, Name: n.Name, Description: n.Description, LocationID: n.LocationID,
 		FQDN: n.FQDN, Scheme: n.Scheme, BehindProxy: n.BehindProxy, MaintenanceMode: n.MaintenanceMode,
 		Memory: n.Memory, MemoryOverallocate: n.MemoryOverallocate, Disk: n.Disk, DiskOverallocate: n.DiskOverallocate,
 		UploadSize: n.UploadSize, DaemonListen: n.DaemonListen, DaemonSFTP: n.DaemonSFTP, DaemonBase: n.DaemonBase,
 		CreatedAt: api.Atom(n.CreatedAt), UpdatedAt: api.Atom(n.UpdatedAt), AllocatedResources: res,
-	})
+	}
+	if sums != nil {
+		attrs.SumMemory, attrs.SumDisk = &sums[0], &sums[1]
+	}
+	it := api.NewItem("node", attrs)
 	if inc.Has("allocations") {
 		if !t.can(auth.ResourceAllocations) {
 			it.With("allocations", api.Null{})

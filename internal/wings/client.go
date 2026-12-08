@@ -121,11 +121,9 @@ func connectionError(resp *http.Response, body []byte) *api.Error {
 		if status < 400 {
 			status = http.StatusBadGateway
 		}
-		reqID := resp.Header.Get("X-Request-Id")
-		shown := reqID
-		if shown == "" {
-			shown = "<nil>"
-		}
+		// getHeaderLine() returns "" for a missing header, so "<nil>" is
+		// never shown once Wings answered.
+		shown := resp.Header.Get("X-Request-Id")
 		msg = fmt.Sprintf("There was an error while communicating with the machine running this server. This error has been logged, please try again. (code: %d) (request_id: %s)", resp.StatusCode, shown)
 		if status < 500 {
 			var b struct {

@@ -305,7 +305,11 @@ func (h *Handler) deployableNodes(w http.ResponseWriter, r *http.Request) error 
 	t, inc := h.tc(r), includes(r)
 	list := api.List{}
 	for i := range found {
-		it, err := t.node(&found[i], inc)
+		var sums [2]string
+		if err := h.DB.QueryRowContext(r.Context(), "SELECT CAST(IFNULL(SUM(memory), 0) AS CHAR), CAST(IFNULL(SUM(disk), 0) AS CHAR) FROM servers WHERE node_id = ?", found[i].ID).Scan(&sums[0], &sums[1]); err != nil {
+			return err
+		}
+		it, err := t.nodeWithSums(&found[i], inc, &sums)
 		if err != nil {
 			return err
 		}

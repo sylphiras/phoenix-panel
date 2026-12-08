@@ -54,6 +54,8 @@ type Config struct {
 	BackupPruneAge                                                  int
 	S3Region, S3Key, S3Secret, S3Bucket, S3Endpoint, S3StorageClass string
 	S3PathStyle, S3Accelerate                                       bool
+	// FilesMaxEditSize is PTERODACTYL_FILES_MAX_EDIT_SIZE.
+	FilesMaxEditSize int64
 	// PerScheduleTaskLimit is PTERODACTYL_PER_SCHEDULE_TASK_LIMIT.
 	PerScheduleTaskLimit int
 	// Hashids settings (HASHIDS_SALT, HASHIDS_LENGTH, HASHIDS_ALPHABET).
@@ -159,6 +161,7 @@ func Load(envFile string) (*Config, error) {
 	cfg.S3StorageClass = os.Getenv("AWS_BACKUPS_STORAGE_CLASS")
 	cfg.S3PathStyle = envBool("AWS_USE_PATH_STYLE_ENDPOINT", false)
 	cfg.S3Accelerate = envBool("AWS_BACKUPS_USE_ACCELERATE", false)
+	cfg.FilesMaxEditSize = int64(envInt("PTERODACTYL_FILES_MAX_EDIT_SIZE", 4*1024*1024))
 	cfg.PerScheduleTaskLimit = envInt("PTERODACTYL_PER_SCHEDULE_TASK_LIMIT", 10)
 	cfg.HashidsSalt = os.Getenv("HASHIDS_SALT")
 	cfg.HashidsLength = envInt("HASHIDS_LENGTH", 8)

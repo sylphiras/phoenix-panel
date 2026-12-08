@@ -287,7 +287,10 @@
    {
     "name": "activity latest",
     "method": "GET",
-    "path": "/api/client/account/activity?sort=-timestamp&per_page=12&include=actor"
+    "path": "/api/client/account/activity?sort=-timestamp&per_page=12&include=actor",
+    "sql": [
+     "UPDATE activity_logs l JOIN activity_log_subjects s ON s.activity_log_id = l.id SET l.timestamp = TIMESTAMP('2026-01-01 00:00:00') + INTERVAL l.id SECOND WHERE s.subject_type = 'user' AND s.subject_id = (SELECT id FROM users WHERE username = 'cmpclient')"
+    ]
    },
    {
     "name": "activity filtered page 2",
