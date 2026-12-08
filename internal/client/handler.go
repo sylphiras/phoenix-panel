@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -16,6 +17,8 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
+	"github.com/sylphiras/phoenix-panel/internal/databases"
+	"github.com/sylphiras/phoenix-panel/internal/hashids"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
@@ -37,6 +40,12 @@ type Handler struct {
 	RateLimit func(http.Handler) http.Handler
 	// Revoke disconnects a user from Wings after a password change.
 	Revoke func(ctx context.Context, userID uint32)
+
+	// Databases manages server databases.
+	Databases *databases.Manager
+
+	hashidsOnce sync.Once
+	hashidsEnc  *hashids.Hashids
 
 	emailLimiter  *api.Attempts
 	routeThrottle *api.RateLimiter
@@ -89,13 +98,20 @@ func resourceLimit(name string, limit int, period time.Duration) func(http.Handl
 }
 
 func (h *Handler) serverRoutes(r chi.Router) {
-	r.Use(h.serverAccess)
+	r.Use(h.serverAccess(r))
 	r.Get("/", h.w(h.viewServer))
 	r.With(resourceLimit("websocket", 5, time.Minute)).Get("/websocket", h.w(h.websocket))
 	r.Get("/resources", h.w(h.resources))
 	r.Get("/activity", h.w(h.serverActivity))
 	r.Post("/command", h.w(h.command))
 	r.Post("/power", h.w(h.power))
+
+	r.Route("/databases", func(r chi.Router) {
+		r.Get("/", h.w(h.listDatabases))
+		r.With(resourceLimit("database", 2, time.Minute)).Post("/", h.w(h.storeDatabase))
+		r.Post("/{database}/rotate-password", h.w(h.rotateDatabasePassword))
+		r.Delete("/{database}", h.w(h.deleteDatabase))
+	})
 }
 
 func (h *Handler) validator() *api.Validator { return &api.Validator{DB: h.DB} }

@@ -1,0 +1,45 @@
+[
+ {"name": "list databases (none)", "method": "GET", "path": "/api/client/servers/e4dd7e37/databases"},
+ {"name": "list databases as subuser denied", "as": "sub", "method": "GET", "path": "/api/client/servers/e4dd7e37/databases"},
+ {"name": "rotate missing hashid", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases/zzzzzzzz/rotate-password"},
+ {"name": "delete missing numeric", "method": "DELETE", "path": "/api/client/servers/e4dd7e37/databases/999999"},
+ {"name": "delete missing as other user", "as": "other", "method": "DELETE", "path": "/api/client/servers/e4dd7e37/databases/999999"},
+ {
+  "scenario": "create, rotate and delete a database",
+  "normalize": ["id", "username", "password"],
+  "before_sql": ["UPDATE servers SET database_limit = 5 WHERE id = 14", "DELETE FROM `databases` WHERE server_id = 14"],
+  "steps": [
+   {"name": "store invalid", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases", "body": {}},
+   {"name": "store", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases", "body": {"database": "cmpdb", "remote": "%"}, "capture": {"id": "attributes.id"}},
+   {"name": "store throttled", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases", "body": {"database": "cmpdb", "remote": "%"}},
+   {"name": "list", "method": "GET", "path": "/api/client/servers/e4dd7e37/databases"},
+   {"name": "list include password", "method": "GET", "path": "/api/client/servers/e4dd7e37/databases?include=password"},
+   {"name": "list as subuser denied", "as": "sub", "method": "GET", "path": "/api/client/servers/e4dd7e37/databases"},
+   {"name": "rotate", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases/{id}/rotate-password"},
+   {"name": "delete as subuser denied", "as": "sub", "method": "DELETE", "path": "/api/client/servers/e4dd7e37/databases/{id}"},
+   {"name": "activity", "method": "GET", "path": "/api/client/servers/e4dd7e37/activity?per_page=2", "normalize": ["timestamp", "ip", "pagination"]},
+   {"name": "delete", "method": "DELETE", "path": "/api/client/servers/e4dd7e37/databases/{id}"},
+   {"name": "delete again", "method": "DELETE", "path": "/api/client/servers/e4dd7e37/databases/{id}"}
+  ]
+ },
+ {
+  "scenario": "database validation and limits",
+  "sleep": 61,
+  "normalize": ["id", "username", "password"],
+  "before_sql": ["UPDATE servers SET database_limit = 5 WHERE id = 14", "DELETE FROM `databases` WHERE server_id = 14"],
+  "steps": [
+   {"name": "store", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases", "body": {"database": "cmpdb2", "remote": "10.0.0.%"}, "capture": {"id": "attributes.id"}},
+   {"name": "store duplicate", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases", "body": {"database": "cmpdb2", "remote": "%"}},
+   {"name": "delete", "method": "DELETE", "path": "/api/client/servers/e4dd7e37/databases/{id}"}
+  ]
+ },
+ {
+  "scenario": "database bad input and no limit",
+  "sleep": 61,
+  "before_sql": ["UPDATE servers SET database_limit = NULL WHERE id = 14", "DELETE FROM `databases` WHERE server_id = 14"],
+  "steps": [
+   {"name": "store bad input", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases", "body": {"database": "a b!", "remote": "bad remote", "x": 1}},
+   {"name": "store with no limit", "method": "POST", "path": "/api/client/servers/e4dd7e37/databases", "body": {"database": "cmpdb3", "remote": "%"}, "sql": ["UPDATE servers SET database_limit = NULL WHERE id = 14"]}
+  ]
+ }
+]

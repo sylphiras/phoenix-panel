@@ -42,6 +42,10 @@ type Config struct {
 	// Feature flags from Pterodactyl's config/pterodactyl.php.
 	ClientDatabasesEnabled     bool
 	ClientDatabasesAllowRandom bool
+	// Hashids settings (HASHIDS_SALT, HASHIDS_LENGTH, HASHIDS_ALPHABET).
+	HashidsSalt     string
+	HashidsLength   int
+	HashidsAlphabet string
 	ScheduleTaskLimit          int
 	ClientRateLimit            int
 	ApplicationRateLimit       int
@@ -125,6 +129,9 @@ func Load(envFile string) (*Config, error) {
 	cfg.TwoFactorWindow = int64(envInt("APP_2FA_WINDOW", 4))
 	cfg.NewServerIdentifiers = envBool("PTERODACTYL_USE_SERVER_IDENTIFIERS", false)
 	cfg.HideAdminActivity = envBool("APP_ACTIVITY_HIDE_ADMIN", false)
+	cfg.HashidsSalt = os.Getenv("HASHIDS_SALT")
+	cfg.HashidsLength = envInt("HASHIDS_LENGTH", 8)
+	cfg.HashidsAlphabet = os.Getenv("HASHIDS_ALPHABET")
 
 	if _, err := url.Parse(cfg.AppURL); err != nil {
 		return nil, fmt.Errorf("APP_URL is not a valid URL: %w", err)

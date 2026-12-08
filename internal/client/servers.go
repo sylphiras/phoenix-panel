@@ -81,6 +81,16 @@ type serverCtx struct {
 	Subuser *models.Subuser
 	// Transfer is the active transfer, if any.
 	Transfer *models.ServerTransfer
+
+	// Route-bound resources (SubstituteClientBindings).
+	Database   *models.Database
+	Schedule   *models.Schedule
+	Task       *models.Task
+	Backup     *models.Backup
+	Allocation *models.Allocation
+	// Target is the {user} subuser.
+	Target     *models.Subuser
+	TargetUser *models.User
 }
 
 func srv(r *http.Request) *serverCtx { return r.Context().Value(serverCtxKey{}).(*serverCtx) }
@@ -136,15 +146,118 @@ func (h *Handler) bindServer(ctx context.Context, value string) (*models.Server,
 
 // serverAccess combines the route binding, AuthenticateServerAccess and
 // ServerSubject for /api/client/servers/{server}.
-func (h *Handler) serverAccess(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := h.loadServer(w, r, next); err != nil {
-			api.WriteError(w, r, h.Log, err)
-		}
-	})
+func (h *Handler) serverAccess(routes chi.Routes) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if err := h.loadServer(w, r, routes, next); err != nil {
+				api.WriteError(w, r, h.Log, err)
+			}
+		})
+	}
 }
 
-func (h *Handler) loadServer(w http.ResponseWriter, r *http.Request, next http.Handler) error {
+// bindResources resolves the other route parameters of the matched route
+// in order, as Laravel's route model binding does before any route
+// middleware runs.
+func (h *Handler) bindResources(ctx context.Context, r *http.Request, routes chi.Routes, sc *serverCtx) error {
+	rctx := chi.RouteContext(ctx)
+	if rctx == nil || routes == nil {
+		return nil
+	}
+	path := rctx.RoutePath
+	if path == "" {
+		path = "/"
+	}
+	tctx := chi.NewRouteContext()
+	if !routes.Match(tctx, r.Method, path) {
+		return nil
+	}
+	one := func(dest any, q string, args ...any) error {
+		err := h.DB.GetContext(ctx, dest, q, args...)
+		if errors.Is(err, sql.ErrNoRows) {
+			return api.ErrNotFound
+		}
+		return err
+	}
+	for i, key := range tctx.URLParams.Keys {
+		val := tctx.URLParams.Values[i]
+		switch key {
+		case "database":
+			var id any = val
+			if !isDigits(val) {
+				n, ok := h.hashids().DecodeFirst(val)
+				if !ok {
+					return api.ErrNotFound
+				}
+				id = n
+			}
+			sc.Database = &models.Database{}
+			if err := one(sc.Database, "SELECT * FROM `databases` WHERE id = ? LIMIT 1", id); err != nil {
+				return err
+			}
+		case "schedule":
+			sc.Schedule = &models.Schedule{}
+			if err := one(sc.Schedule, "SELECT * FROM schedules WHERE id = ? LIMIT 1", val); err != nil {
+				return err
+			}
+		case "task":
+			sc.Task = &models.Task{}
+			if err := one(sc.Task, "SELECT * FROM tasks WHERE id = ? LIMIT 1", val); err != nil {
+				return err
+			}
+		case "backup":
+			sc.Backup = &models.Backup{}
+			if err := one(sc.Backup, "SELECT * FROM backups WHERE uuid = ? AND deleted_at IS NULL LIMIT 1", val); err != nil {
+				return err
+			}
+		case "allocation":
+			sc.Allocation = &models.Allocation{}
+			if err := one(sc.Allocation, "SELECT * FROM allocations WHERE id = ? LIMIT 1", val); err != nil {
+				return err
+			}
+		case "user":
+			sc.Target = &models.Subuser{}
+			if err := one(sc.Target, "SELECT subusers.* FROM subusers JOIN users ON users.id = subusers.user_id WHERE subusers.server_id = ? AND users.uuid = ? LIMIT 1", sc.Server.ID, val); err != nil {
+				return err
+			}
+			sc.TargetUser = &models.User{}
+			if err := one(sc.TargetUser, "SELECT * FROM users WHERE id = ?", sc.Target.UserID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// belongsToServer is ResourceBelongsToServer.
+func belongsToServer(sc *serverCtx) error {
+	id := sc.Server.ID
+	notFound := api.NewError(http.StatusNotFound, "NotFoundHttpException", "The requested resource was not found for this server.")
+	if (sc.Database != nil && sc.Database.ServerID != id) ||
+		(sc.Schedule != nil && sc.Schedule.ServerID != id) ||
+		(sc.Backup != nil && sc.Backup.ServerID != id) ||
+		(sc.Allocation != nil && (sc.Allocation.ServerID == nil || *sc.Allocation.ServerID != id)) {
+		return notFound
+	}
+	if sc.Task != nil && (sc.Schedule == nil || sc.Task.ScheduleID != sc.Schedule.ID || sc.Schedule.ServerID != id) {
+		return notFound
+	}
+	return nil
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func (h *Handler) loadServer(w http.ResponseWriter, r *http.Request, routes chi.Routes, next http.Handler) error {
 	ctx := r.Context()
 	s, err := h.bindServer(ctx, chi.URLParam(r, "server"))
 	if err != nil {
@@ -152,6 +265,9 @@ func (h *Handler) loadServer(w http.ResponseWriter, r *http.Request, next http.H
 	}
 	u := user(r)
 	sc := &serverCtx{Server: s}
+	if err := h.bindResources(ctx, r, routes, sc); err != nil {
+		return err
+	}
 	var sub models.Subuser
 	err = h.DB.GetContext(ctx, &sub, "SELECT * FROM subusers WHERE server_id = ? AND user_id = ? LIMIT 1", s.ID, u.ID)
 	if err == nil {
@@ -187,6 +303,9 @@ func (h *Handler) loadServer(w http.ResponseWriter, r *http.Request, next http.H
 				return conflict
 			}
 		}
+	}
+	if err := belongsToServer(sc); err != nil {
+		return err
 	}
 	next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, serverCtxKey{}, sc)))
 	return nil

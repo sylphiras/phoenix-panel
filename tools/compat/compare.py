@@ -133,9 +133,14 @@ def token_for(step, token):
 
 
 def run_scenario(base, token, scenario):
+    """A scenario's "sleep" waits that many seconds first (to let per-server
+    throttles reset); a step's "sql" runs statements before that step."""
+    import time
+    time.sleep(scenario.get("sleep", 0))
     run_sql(scenario.get("before_sql", []))
     env, out = {}, []
     for step in scenario["steps"]:
+        run_sql(step.get("sql", []))
         status, body = call(base, token_for(step, token), step["method"], substitute(step["path"], env), substitute(step.get("body"), env))
         for var, path in step.get("capture", {}).items():
             env[var] = lookup(body, path)

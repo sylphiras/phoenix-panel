@@ -793,3 +793,16 @@ func MergeValidation(err error, extra []ErrorObject) error {
 	}
 	return &Error{Status: http.StatusUnprocessableEntity, Code: "ValidationException", Detail: errs[0].Detail, Extra: errs}
 }
+
+// FuncRule is a custom rule from a function.
+type FuncRule struct {
+	RuleName   string
+	IsImplicit bool
+	Fn         func(ctx context.Context, field string, value any) (string, error)
+}
+
+func (f FuncRule) Name() string   { return f.RuleName }
+func (f FuncRule) Implicit() bool { return f.IsImplicit }
+func (f FuncRule) Validate(ctx context.Context, _ *Validator, field string, value any) (string, error) {
+	return f.Fn(ctx, field, value)
+}
