@@ -8,3 +8,6 @@ internal/webui/dist/*
 .DS_Store
 .idea/
 .vscode/
+
+# Installed extensions (PHOENIX_EXTENSIONS_DIR default)
+/extensions/

@@ -24,6 +24,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
+	"github.com/sylphiras/phoenix-panel/internal/extensions"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
 	"github.com/sylphiras/phoenix-panel/internal/models"
@@ -62,6 +63,7 @@ type Server struct {
 	mailer     *mail.Mailer
 	nodeHealth *nodehealth.Monitor
 	sso        *sso.Handler
+	exts       *extensions.Handler
 }
 
 // New creates a Server. db may be nil in tests, which disables the APIs that
@@ -82,6 +84,11 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 		users.Languages = langs
 	}
 	s.settings = settings.New(db)
+	reg := &extensions.Registry{Dir: cfg.ExtensionsDir, Settings: s.settings}
+	if err := reg.Load(); err != nil {
+		log.Error("reading the extensions folder failed", "dir", cfg.ExtensionsDir, "error", err)
+	}
+	s.exts = &extensions.Handler{Registry: reg, Log: log}
 	s.wings = &wings.Client{Enc: enc, InsecureTLS: cfg.Env != "production"}
 	s.activity = &activity.Logger{DB: db}
 	s.databases = &databases.Manager{DB: db, Enc: enc, Enabled: cfg.ClientDatabasesEnabled, AllowRandom: cfg.ClientDatabasesAllowRandom}
@@ -200,11 +207,15 @@ func (s *Server) Routes() http.Handler {
 		r.Route("/phoenix", func(r chi.Router) {
 			r.Get("/health", s.health)
 			r.Get("/meta", s.meta)
+			if s.exts != nil {
+				r.Get("/extensions", s.exts.List)
+			}
 			if s.auth != nil {
 				adm := &admin.Handler{DB: s.db, Enc: s.enc, Log: s.log, Cfg: s.cfg, Settings: s.settings, Mailer: s.mailer, Wings: s.wings}
 				r.Route("/admin", func(r chi.Router) {
 					r.Use(s.statefulSession, s.auth.Middleware, admin.RequireSessionOrApplicationKey, s.rateLimiter(s.cfg.ApplicationRateLimit).Middleware)
 					adm.Routes(r)
+					s.exts.AdminRoutes(r)
 					r.Route("/nodes/health", s.nodeHealth.AdminRoutes)
 				})
 				r.Group(func(r chi.Router) {
@@ -264,6 +275,9 @@ func (s *Server) Routes() http.Handler {
 		return r
 	}
 	index := webui.Handler()
+	if s.exts != nil {
+		r.Get("/extensions/{identifier}/*", s.exts.Assets)
+	}
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(s.sessions.Middleware())
 		s.sso.Routes(r)

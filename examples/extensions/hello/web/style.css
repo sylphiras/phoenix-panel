@@ -1,0 +1,26 @@
+/* Extension styles. Phoenix's Tailwind build only contains the classes
+   Phoenix itself uses, so extensions bring their own CSS. Prefix classes
+   with the identifier to avoid clashes. */
+.hello-banner {
+  margin-bottom: 1.5rem;
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+  font-size: 0.875rem;
+  color: #fff;
+}
+.hello-banner--ember {
+  background: linear-gradient(90deg, rgb(249 115 22 / 0.25), rgb(225 29 72 / 0.2));
+  border: 1px solid rgb(249 115 22 / 0.35);
+}
+.hello-banner--calm {
+  background: rgb(255 255 255 / 0.04);
+  border: 1px solid rgb(255 255 255 / 0.08);
+}
+.hello-pill {
+  align-self: center;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.7rem;
+  color: #fdba74;
+  border: 1px solid rgb(249 115 22 / 0.35);
+}

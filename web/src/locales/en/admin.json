@@ -11,6 +11,7 @@
     "databases": "Databases",
     "mounts": "Mounts",
     "api": "API keys",
+    "extensions": "Extensions",
     "settings": "Settings"
   },
   "overview": {
@@ -326,7 +327,7 @@
   "settings": {
     "general": "General",
     "name": "Panel name",
-    "nameHint": "Shown in the sidebar, the sign-in page, the browser tab and e-mails.",
+    "nameHint": "Shown in the page title and e-mails.",
     "twoFactor": "Require two-factor authentication",
     "twoFactorHint": "Users without 2FA must set it up before they can continue.",
     "twoFactorNone": "Not required",
@@ -414,5 +415,34 @@
       "interval": "Check interval",
       "intervalHint": "Seconds (15–3600)."
     }
+  },
+  "extensions": {
+    "title": "Extensions",
+    "intro": "Extensions add pages, settings and parts of the interface to Phoenix, in the spirit of Blueprint for Pterodactyl. Upload a .phx package, or copy an extension's folder into the extensions folder and rescan.",
+    "folder": "Extensions folder:",
+    "trust": "Extensions run their own code in every visitor's browser with that visitor's access. Only install extensions you trust.",
+    "upload": "Upload extension",
+    "rescan": "Rescan folder",
+    "installed": "Installed {{name}} {{version}}. Reload the page to load its interface.",
+    "empty": "No extensions installed",
+    "emptyBody": "Upload a .phx package to add one.",
+    "broken": "Folders that could not be loaded",
+    "disabled": "Disabled",
+    "enabled": "Enabled",
+    "manage": "Manage",
+    "remove": "Remove",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "This deletes the extension's files and its saved settings. It cannot be undone.",
+    "notFound": "This extension is not installed.",
+    "about": "About",
+    "identifier": "Identifier",
+    "author": "Author",
+    "target": "Written for",
+    "website": "Website",
+    "settings": "Settings",
+    "publicHint": "Visible to every visitor.",
+    "save": "Save settings",
+    "saved": "Settings saved. Reload the page to apply them.",
+    "reloadToSee": "Reload the page to load this extension's interface."
   }
 }

@@ -4,6 +4,7 @@ import { useQuery, type Item } from '../lib/api'
 import { bytes } from '../lib/format'
 import type { Resources, Server } from '../lib/types'
 import { Badge } from './ui'
+import { Slot } from '../extensions/Slot'
 
 export function stateTone(state?: string) {
   switch (state) {
@@ -60,6 +61,7 @@ export function ServerCard({ server }: { server: Server }) {
           <dd className="mt-0.5 text-zinc-200 tabular-nums">{r ? bytes(r.resources.disk_bytes) : '–'}</dd>
         </div>
       </dl>
+      <Slot name="dashboard.serverCard" server={server} />
     </Link>
   )
 }

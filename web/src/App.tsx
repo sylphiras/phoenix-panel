@@ -7,6 +7,7 @@ import { ForgotPassword } from './pages/ForgotPassword'
 import { Login } from './pages/Login'
 import { NotFound } from './pages/NotFound'
 import { ResetPassword } from './pages/ResetPassword'
+import { ExtensionPage } from './extensions/Slot'
 
 // Areas load on demand so the first page stays small.
 const AccountActivity = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.AccountActivity })))
@@ -28,6 +29,8 @@ const AdminEggView = lazy(() => import('./pages/admin/Eggs').then((m) => ({ defa
 const AdminMounts = lazy(() => import('./pages/admin/Mounts').then((m) => ({ default: m.AdminMounts })))
 const AdminMountView = lazy(() => import('./pages/admin/Mounts').then((m) => ({ default: m.AdminMountView })))
 const AdminSettings = lazy(() => import('./pages/admin/Settings').then((m) => ({ default: m.AdminSettings })))
+const AdminExtensions = lazy(() => import('./pages/admin/Extensions').then((m) => ({ default: m.AdminExtensions })))
+const AdminExtensionView = lazy(() => import('./pages/admin/Extensions').then((m) => ({ default: m.AdminExtensionView })))
 const AdminUsers = lazy(() => import('./pages/admin/Users').then((m) => ({ default: m.AdminUsers })))
 const Activity = lazy(() => import('./pages/server/Activity').then((m) => ({ default: m.Activity })))
 const Backups = lazy(() => import('./pages/server/Backups').then((m) => ({ default: m.Backups })))
@@ -68,6 +71,7 @@ const router = createBrowserRouter([
           { path: 'settings', element: <Settings /> },
           { path: 'split', element: <Split /> },
           { path: 'activity', element: <Activity /> },
+          { path: 'ext/:ext/*', element: <ExtensionPage area="server" /> },
         ],
       },
       {
@@ -78,6 +82,7 @@ const router = createBrowserRouter([
           { path: 'api', element: <ApiKeys /> },
           { path: 'ssh', element: <SshKeys /> },
           { path: 'activity', element: <AccountActivity /> },
+          { path: 'ext/:ext/*', element: <ExtensionPage area="account" /> },
         ],
       },
       {
@@ -98,8 +103,11 @@ const router = createBrowserRouter([
           { path: 'mounts/:mountId', element: <AdminMountView /> },
           { path: 'api', element: <AdminApiKeys /> },
           { path: 'settings', element: <AdminSettings /> },
+          { path: 'extensions', element: <AdminExtensions /> },
+          { path: 'extensions/:extensionId', element: <AdminExtensionView /> },
         ],
       },
+      { path: 'ext/:ext/*', element: <ExtensionPage area="dashboard" /> },
       { path: '*', element: <NotFound /> },
     ],
   },

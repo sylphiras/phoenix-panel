@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Card } from '../../components/ui'
 import { useQuery, type List } from '../../lib/api'
 import { A, P, type Data } from './common'
+import { Slot } from '../../extensions/Slot'
 
 function Stat({ label, url, to }: { label: string; url: string; to: string }) {
   const q = useQuery<List<unknown>>(`${url}?per_page=1`)
@@ -21,6 +22,7 @@ export function AdminOverview() {
   const latest = v.data?.data
   return (
     <div className="space-y-6">
+      <Slot name="admin.overview.before" />
       {latest?.update_available && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ember-500/30 bg-ember-500/10 px-5 py-4 text-sm">
           <p className="text-zinc-200">{t('overview.updateAvailable', { latest: latest.latest, current: latest.current })}</p>
@@ -56,6 +58,7 @@ export function AdminOverview() {
           </div>
         </dl>
       </Card>
+      <Slot name="admin.overview.after" />
     </div>
   )
 }

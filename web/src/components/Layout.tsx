@@ -7,6 +7,8 @@ import { Logo } from './Logo'
 import { logout } from '../lib/auth'
 import { UserProvider, useUser } from '../lib/user'
 import { Loading } from './ui'
+import { Slot } from '../extensions/Slot'
+import { extensionPath, useExtensionRoutes } from '../extensions/registry'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${
@@ -19,6 +21,7 @@ const icons = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h14V10',
   account: 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0',
   admin: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z',
+  extension: 'M4 7h4V4h4v3h4v4h3v4h-3v5H4v-5h3v-4H4z',
 }
 
 function Icon({ d }: { d: string }) {
@@ -32,11 +35,13 @@ function Icon({ d }: { d: string }) {
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation()
   const { user } = useUser()
+  const extRoutes = useExtensionRoutes('dashboard').filter(({ route }) => route.name && (!route.adminOnly || user?.admin))
   return (
     <>
       <div className="px-2 py-3">
         <Logo />
       </div>
+      <Slot name="navigation.before" />
       <nav className="mt-6 flex flex-1 flex-col gap-1" onClick={onNavigate}>
         <NavLink to="/" end className={linkClass}>
           <Icon d={icons.dashboard} />
@@ -52,7 +57,15 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             {t('nav.admin')}
           </NavLink>
         )}
+        {extRoutes.map(({ ext, route }) => (
+          <NavLink key={`${ext.identifier}/${route.path}`} to={extensionPath('', ext.identifier, route.path)} end={route.path.replace(/\/+/g, '') === ''} className={linkClass}>
+            <Icon d={icons.extension} />
+            {route.name}
+          </NavLink>
+        ))}
+        <Slot name="navigation.items" />
       </nav>
+      <Slot name="navigation.after" />
       <div className="flex flex-col gap-3 px-2">
         {user && (
           <div className="min-w-0 text-xs">
