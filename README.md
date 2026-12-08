@@ -39,6 +39,17 @@ you can switch back.
 To update, run the installer again. `install.sh --uninstall` removes the
 service and binary but keeps your database and configuration.
 
+**Game servers on the same machine?** The installer can also install Docker
+and Wings and connect them to the panel: it creates a location, a node and
+its ports (25565-25575 by default), writes `/etc/pterodactyl/config.yml` and
+starts the `wings` service, so the node shows online straight away. Say yes
+when it asks, or run it again later and choose **Wings** (`--install-wings`;
+`--remove-wings` takes it off again). Wings uses port 8443 when the panel
+already has 8080, and the panel's Let's Encrypt certificate when the panel
+uses https. If Wings is already there (for example from Pterodactyl), the
+installer checks that it belongs to a node of this panel and points it at
+Phoenix's address.
+
 Until the first release is published, add `--from-source` (needs Go and
 Node.js 22).
 
@@ -108,7 +119,9 @@ phoenix -env /etc/phoenix/.env user:disable2fa      # turn off 2FA for a user
 phoenix -env /etc/phoenix/.env environment:setup    # URL, timezone, listen address
 phoenix -env /etc/phoenix/.env environment:database # MySQL connection
 phoenix -env /etc/phoenix/.env environment:mail     # SMTP
-phoenix -env /etc/phoenix/.env node:configuration 1 # Wings config.yml for a node
+phoenix -env /etc/phoenix/.env node:make           # create a node
+phoenix -env /etc/phoenix/.env allocation:make     # add ports to a node
+phoenix -env /etc/phoenix/.env node:configuration --format yaml 1 # Wings config.yml
 phoenix -env /etc/phoenix/.env db:seed              # add or update the default eggs
 phoenix help                                        # everything else
 ```

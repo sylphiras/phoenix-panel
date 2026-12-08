@@ -25,6 +25,8 @@
     or redirected input it installs.
 
     Wings itself still needs Linux with Docker: only the panel runs on Windows.
+    Option 4 (or -Wings) explains how to connect a Linux server's Wings to
+    this panel; install.sh on a Linux server installs both and connects them.
 
 .PARAMETER Https
     None         plain http on -Port (default when the domain is an IP address)
@@ -66,7 +68,8 @@ param(
     [switch]$Yes,
     [switch]$Install,
     [switch]$Uninstall,
-    [switch]$Repair
+    [switch]$Repair,
+    [switch]$Wings
 )
 
 $ErrorActionPreference = "Stop"
@@ -166,7 +169,7 @@ Write-Host ""
 
 # ---- What to do ----
 
-$Action = if ($Uninstall) { "Uninstall" } elseif ($Repair) { "Repair" } elseif ($Install) { "Install" } else { "" }
+$Action = if ($Wings) { "Wings" } elseif ($Uninstall) { "Uninstall" } elseif ($Repair) { "Repair" } elseif ($Install) { "Install" } else { "" }
 if (-not $Action) {
     if ($Interactive) {
         $installed = (Test-Path $Exe) -and (Test-Path $EnvFile)
@@ -174,6 +177,7 @@ if (-not $Action) {
         else { Write-Host "  1) Install" }
         Write-Host "  2) Uninstall   remove the service, program files and firewall rules; keeps the database"
         Write-Host "  3) Repair      reinstall the program and service, fix permissions, restart"
+        Write-Host "  4) Wings       how to connect Wings (it needs Linux with Docker, not Windows)"
         Write-Host ""
         while (-not $Action) {
             $r = Ask "Choose an option" "" "1"
@@ -181,13 +185,35 @@ if (-not $Action) {
                 '^(1|install|update)$' { $Action = "Install" }
                 '^(2|uninstall)$' { $Action = "Uninstall" }
                 '^(3|repair)$' { $Action = "Repair" }
-                default { Warn "enter 1, 2 or 3" }
+                '^(4|wings)$' { $Action = "Wings" }
+                default { Warn "enter 1, 2, 3 or 4" }
             }
         }
         Write-Host ""
     } else {
         $Action = "Install"
     }
+}
+
+# ---- Wings ----
+
+if ($Action -eq "Wings") {
+    Write-Host "Wings, the daemon that runs game servers, needs Linux with Docker, so it"
+    Write-Host "cannot be installed on Windows (and Docker Desktop or WSL2 is not supported"
+    Write-Host "by Wings). Phoenix on this machine can manage Wings on a Linux server:"
+    Write-Host ""
+    Write-Host "  1. In the panel, open Admin > Locations and create a location, then"
+    Write-Host "     Admin > Nodes > Create New. Use the Linux server's domain as the FQDN."
+    Write-Host "  2. On the Linux server, install Docker and Wings as in"
+    Write-Host "     https://pterodactyl.io/wings/1.0/installing.html"
+    Write-Host "  3. Copy the node's configuration to /etc/pterodactyl/config.yml there, from"
+    Write-Host "     the node's Configuration tab or with:"
+    Write-Host "       & `"$Exe`" -env `"$EnvFile`" node:configuration --format yaml <node id>"
+    Write-Host "  4. Run 'systemctl enable --now wings' on the Linux server."
+    Write-Host ""
+    Write-Host "To run the panel and Wings on one machine, use a Linux server and install.sh,"
+    Write-Host "which sets up both and connects them."
+    exit 0
 }
 
 # ---- Uninstall ----

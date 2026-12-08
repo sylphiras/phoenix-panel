@@ -19,6 +19,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
+	"gopkg.in/yaml.v3"
 
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/hash"
@@ -58,7 +59,10 @@ var commands = []command{
 	{"location:make", "create a location", locationMake},
 	{"location:delete", "delete a location without nodes", locationDelete},
 	{"node:list", "list nodes", nodeList},
-	{"node:configuration", "print a node's Wings configuration", nodeConfiguration},
+	{"node:make", "create a node", nodeMake},
+	{"node:delete", "delete a node without servers", nodeDelete},
+	{"node:configuration", "print a node's Wings configuration (--format yaml for config.yml)", nodeConfiguration},
+	{"allocation:make", "add allocations (IP and ports) to a node", allocationMake},
 	{"maintenance:prune-backups", "mark unfinished backups older than BACKUP_PRUNE_AGE minutes as failed", pruneBackups},
 	{"maintenance:prune-activity", "delete activity logs older than APP_ACTIVITY_PRUNE_DAYS days", pruneActivity},
 	{"db:seed", "add Pterodactyl's default nests and eggs, or update them to the bundled versions", dbSeed},
@@ -755,11 +759,15 @@ func nodeList(ctx context.Context, g *globals, args []string) error {
 
 func nodeConfiguration(ctx context.Context, g *globals, args []string) error {
 	fs := newFlags("node:configuration")
+	format := fs.String("format", "json", "json, or yaml for Wings' config.yml")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return errors.New("usage: phoenix node:configuration <node id or uuid>")
+		return errors.New("usage: phoenix node:configuration [--format json|yaml] <node id or uuid>")
+	}
+	if *format != "json" && *format != "yaml" {
+		return errors.New("--format must be json or yaml")
 	}
 	cfg, db, err := openDB(ctx, g)
 	if err != nil {
@@ -777,6 +785,14 @@ func nodeConfiguration(ctx context.Context, g *globals, args []string) error {
 	c, err := nodes.Configuration(ctx, db, enc, cfg.AppURL, &n)
 	if err != nil {
 		return err
+	}
+	if *format == "yaml" {
+		out := yaml.NewEncoder(os.Stdout)
+		out.SetIndent(2)
+		if err := out.Encode(c); err != nil {
+			return err
+		}
+		return out.Close()
 	}
 	out := json.NewEncoder(os.Stdout)
 	out.SetIndent("", "  ")
