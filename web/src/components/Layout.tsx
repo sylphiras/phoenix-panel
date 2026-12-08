@@ -194,7 +194,7 @@ export function Layout() {
           </header>
           <main
             key={location.pathname.split('/').slice(0, 3).join('/')}
-            className="flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-10 md:py-8"
+            className="flex-1 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-10 md:py-8"
           >
             <Suspense fallback={<Loading />}>
               <Outlet />
