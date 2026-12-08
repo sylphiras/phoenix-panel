@@ -46,6 +46,14 @@ type Config struct {
 	ClientAllocationsEnabled    bool
 	ClientAllocationsRangeStart string
 	ClientAllocationsRangeEnd   string
+	// Backup settings (config/backups.php).
+	BackupThrottleLimit                                             int
+	BackupThrottlePeriod                                            int
+	BackupPresignMinutes                                            int
+	BackupMaxPartSize                                               int64
+	BackupPruneAge                                                  int
+	S3Region, S3Key, S3Secret, S3Bucket, S3Endpoint, S3StorageClass string
+	S3PathStyle, S3Accelerate                                       bool
 	// PerScheduleTaskLimit is PTERODACTYL_PER_SCHEDULE_TASK_LIMIT.
 	PerScheduleTaskLimit int
 	// Hashids settings (HASHIDS_SALT, HASHIDS_LENGTH, HASHIDS_ALPHABET).
@@ -138,6 +146,19 @@ func Load(envFile string) (*Config, error) {
 	cfg.ClientAllocationsEnabled = envBool("PTERODACTYL_CLIENT_ALLOCATIONS_ENABLED", false)
 	cfg.ClientAllocationsRangeStart = os.Getenv("PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_START")
 	cfg.ClientAllocationsRangeEnd = os.Getenv("PTERODACTYL_CLIENT_ALLOCATIONS_RANGE_END")
+	cfg.BackupThrottleLimit = envInt("BACKUP_THROTTLE_LIMIT", 2)
+	cfg.BackupThrottlePeriod = envInt("BACKUP_THROTTLE_PERIOD", 600)
+	cfg.BackupPresignMinutes = envInt("BACKUP_PRESIGNED_URL_LIFESPAN", 60)
+	cfg.BackupMaxPartSize = int64(envInt("BACKUP_MAX_PART_SIZE", 5*1024*1024*1024))
+	cfg.BackupPruneAge = envInt("BACKUP_PRUNE_AGE", 360)
+	cfg.S3Region = os.Getenv("AWS_DEFAULT_REGION")
+	cfg.S3Key = os.Getenv("AWS_ACCESS_KEY_ID")
+	cfg.S3Secret = os.Getenv("AWS_SECRET_ACCESS_KEY")
+	cfg.S3Bucket = os.Getenv("AWS_BACKUPS_BUCKET")
+	cfg.S3Endpoint = os.Getenv("AWS_ENDPOINT")
+	cfg.S3StorageClass = os.Getenv("AWS_BACKUPS_STORAGE_CLASS")
+	cfg.S3PathStyle = envBool("AWS_USE_PATH_STYLE_ENDPOINT", false)
+	cfg.S3Accelerate = envBool("AWS_BACKUPS_USE_ACCELERATE", false)
 	cfg.PerScheduleTaskLimit = envInt("PTERODACTYL_PER_SCHEDULE_TASK_LIMIT", 10)
 	cfg.HashidsSalt = os.Getenv("HASHIDS_SALT")
 	cfg.HashidsLength = envInt("HASHIDS_LENGTH", 8)

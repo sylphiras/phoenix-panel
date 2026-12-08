@@ -1,0 +1,209 @@
+[
+ {
+  "scenario": "manage backups",
+  "normalize": [
+   "uuid",
+   "created_at",
+   "completed_at"
+  ],
+  "before_sql": [
+   "DELETE FROM backups WHERE server_id = 14",
+   "UPDATE servers SET backup_limit = 2, status = NULL WHERE id = 14"
+  ],
+  "steps": [
+   {
+    "name": "list empty",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups"
+   },
+   {
+    "name": "list as subuser denied",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "as": "sub"
+   },
+   {
+    "name": "store invalid",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "body": {
+     "name": [
+      "x"
+     ],
+     "is_locked": "maybe",
+     "ignored": 5
+    }
+   },
+   {
+    "name": "store",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "body": {
+     "name": "  First  ",
+     "ignored": "*.log\n\ncache",
+     "is_locked": true
+    },
+    "capture": {
+     "uuid": "attributes.uuid"
+    }
+   },
+   {
+    "name": "store default name",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "body": {},
+    "normalize": [
+     "name"
+    ]
+   },
+   {
+    "name": "store throttled",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "body": {
+     "name": "Third"
+    }
+   },
+   {
+    "name": "list",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "normalize": [
+     "name"
+    ]
+   },
+   {
+    "name": "list paged",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups?per_page=1&page=2",
+    "normalize": [
+     "name"
+    ]
+   },
+   {
+    "name": "list per_page text",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups?per_page=abc",
+    "normalize": [
+     "name"
+    ]
+   },
+   {
+    "name": "view",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}"
+   },
+   {
+    "name": "view missing",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups/00000000-0000-0000-0000-000000000000"
+   },
+   {
+    "name": "unlock",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}/lock"
+   },
+   {
+    "name": "lock",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}/lock"
+   },
+   {
+    "name": "delete locked",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}",
+    "sql": [
+     "UPDATE backups SET is_successful = 1, completed_at = NOW(), checksum = 'sha1:abc', bytes = 1234 WHERE server_id = 14 AND name = 'First'"
+    ]
+   },
+   {
+    "name": "download",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}/download",
+    "normalize": [
+     "url"
+    ]
+   },
+   {
+    "name": "restore invalid",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}/restore",
+    "body": {}
+   },
+   {
+    "name": "restore",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}/restore",
+    "body": {
+     "truncate": "1"
+    }
+   },
+   {
+    "name": "view while restoring",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups"
+   },
+   {
+    "name": "unlock again",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}/lock",
+    "sql": [
+     "UPDATE servers SET status = NULL WHERE id = 14"
+    ]
+   },
+   {
+    "name": "delete",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}"
+   },
+   {
+    "name": "delete again",
+    "method": "DELETE",
+    "path": "/api/client/servers/e4dd7e37/backups/{uuid}"
+   },
+   {
+    "name": "store over limit",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "body": {
+     "name": "Over"
+    },
+    "sql": [
+     "UPDATE servers SET backup_limit = 1 WHERE id = 14",
+     "UPDATE backups SET created_at = NOW() - INTERVAL 1 HOUR WHERE server_id = 14"
+    ]
+   },
+   {
+    "name": "store with zero limit",
+    "method": "POST",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "body": {
+     "name": "Zero"
+    },
+    "sql": [
+     "UPDATE servers SET backup_limit = 0 WHERE id = 14"
+    ]
+   },
+   {
+    "name": "activity",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/activity?per_page=10",
+    "normalize": [
+     "timestamp",
+     "ip",
+     "pagination",
+     "name"
+    ]
+   },
+   {
+    "name": "cleanup",
+    "method": "GET",
+    "path": "/api/client/servers/e4dd7e37/backups",
+    "compare": false,
+    "sql": [
+     "UPDATE servers SET backup_limit = 2, status = NULL WHERE id = 14"
+    ]
+   }
+  ]
+ }
+]

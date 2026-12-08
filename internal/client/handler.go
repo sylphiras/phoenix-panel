@@ -15,6 +15,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/activity"
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
+	"github.com/sylphiras/phoenix-panel/internal/backups"
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
@@ -45,6 +46,8 @@ type Handler struct {
 
 	// Notify sends the subuser emails.
 	Notify *notify.Notifier
+	// Backups creates and deletes backups.
+	Backups *backups.Service
 	// Schedules runs schedules.
 	Schedules *schedules.Runner
 	// Databases manages server databases.
@@ -136,6 +139,16 @@ func (h *Handler) serverRoutes(r chi.Router) {
 		r.Post("/{schedule}/tasks", h.w(h.storeTask))
 		r.Post("/{schedule}/tasks/{task}", h.w(h.updateTask))
 		r.Delete("/{schedule}/tasks/{task}", h.w(h.deleteTask))
+	})
+
+	r.Route("/backups", func(r chi.Router) {
+		r.Get("/", h.w(h.listBackups))
+		r.Post("/", h.w(h.storeBackup))
+		r.Get("/{backup}", h.w(h.viewBackup))
+		r.Get("/{backup}/download", h.w(h.downloadBackup))
+		r.Post("/{backup}/lock", h.w(h.toggleBackupLock))
+		r.With(resourceLimit("backup", 3, 15*time.Minute)).Post("/{backup}/restore", h.w(h.restoreBackup))
+		r.Delete("/{backup}", h.w(h.deleteBackup))
 	})
 
 	r.Route("/users", func(r chi.Router) {

@@ -18,6 +18,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/application"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
+	"github.com/sylphiras/phoenix-panel/internal/backups"
 	"github.com/sylphiras/phoenix-panel/internal/client"
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
@@ -25,6 +26,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/models"
 	"github.com/sylphiras/phoenix-panel/internal/notify"
+	"github.com/sylphiras/phoenix-panel/internal/s3"
 	"github.com/sylphiras/phoenix-panel/internal/schedules"
 	"github.com/sylphiras/phoenix-panel/internal/session"
 	"github.com/sylphiras/phoenix-panel/internal/settings"
@@ -50,6 +52,7 @@ type Server struct {
 	sessions  *session.Store
 	notify    *notify.Notifier
 	schedules *schedules.Runner
+	backups   *backups.Service
 }
 
 // New creates a Server. db may be nil in tests, which disables the APIs that
@@ -81,7 +84,16 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	if l, err := time.LoadLocation(cfg.Timezone); err == nil && cfg.Timezone != "" {
 		loc = l
 	}
-	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc}
+	s.backups = &backups.Service{DB: db, Wings: s.wings, Default: cfg.BackupDriver, ThrottleLimit: cfg.BackupThrottleLimit,
+		ThrottlePeriod: cfg.BackupThrottlePeriod, Loc: loc}
+	if cfg.S3Bucket != "" {
+		s.backups.S3 = &s3.Client{Cfg: s3.Config{Region: cfg.S3Region, Key: cfg.S3Key, Secret: cfg.S3Secret, Bucket: cfg.S3Bucket,
+			Endpoint: cfg.S3Endpoint, PathStyle: cfg.S3PathStyle, Accelerate: cfg.S3Accelerate, StorageClass: cfg.S3StorageClass}}
+	}
+	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
+		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
+		return err
+	}}
 	return s
 }
 
@@ -181,7 +193,7 @@ func (s *Server) Routes() http.Handler {
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)
