@@ -133,6 +133,11 @@ export function FileEdit({ isNew = false }: { isNew?: boolean }) {
         <Breadcrumbs dir={dir} file={isNew ? undefined : basename(path)} filesBase={filesBase} />
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {session && <Presence session={session} peers={live.peers} status={live.status} />}
+          {session === null && !isNew && (
+            <span className="text-xs text-zinc-500" title={t('files.editor.liveOffHint')}>
+              {t('files.editor.liveOff')}
+            </span>
+          )}
           <span className="text-xs text-zinc-500" aria-live="polite">
             {unsaved ? t('files.editor.unsaved') : saved ? (savedBy ? t('files.editor.savedBy', { name: savedBy }) : t('files.editor.saved')) : ''}
           </span>
