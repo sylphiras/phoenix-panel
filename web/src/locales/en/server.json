@@ -93,6 +93,8 @@
       "live": "Live",
       "liveHint": "Changes are shared live with everyone who has this file open.",
       "reconnecting": "Reconnecting…",
+      "liveOff": "Live editing unavailable",
+      "liveOffHint": "The panel's live editing connection could not be opened, so changes are not shared with others who have this file open. A reverse proxy in front of the panel must pass websockets on (run the installer again to update its nginx site).",
       "editingWith": "Also here:",
       "viewing": "viewing",
       "you": "You"
