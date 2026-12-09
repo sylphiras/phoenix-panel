@@ -6,6 +6,7 @@ import (
 
 	"github.com/sylphiras/phoenix-panel/internal/alerts"
 	"github.com/sylphiras/phoenix-panel/internal/api"
+	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
@@ -48,6 +49,8 @@ func phoenixRules() api.Rules {
 		{Field: alerts.KeyDuration, Rules: "sometimes|required|integer|between:0,1440"},
 		{Field: alerts.KeyCooldown, Rules: "sometimes|required|integer|between:1,10080"},
 		{Field: alerts.KeyNodeFailures, Rules: "sometimes|required|integer|between:1,100"},
+		{Field: mcversions.KeyEnabled, Rules: boolRule()},
+		{Field: mcversions.KeyCatalogURL, Rules: "sometimes|nullable|string|max:500"},
 	}
 	for _, p := range sso.Providers {
 		rules = append(rules,
@@ -87,6 +90,8 @@ func phoenixAttributes() map[string]string {
 		alerts.KeyDuration:       "High usage duration",
 		alerts.KeyCooldown:       "Repeat alerts after",
 		alerts.KeyNodeFailures:   "Failed checks before a node is offline",
+		mcversions.KeyEnabled:    "Version switcher",
+		mcversions.KeyCatalogURL: "Version catalog URL",
 	}
 	for _, p := range sso.Providers {
 		a[sso.Key(p.ID, "enabled")] = p.Name + " sign-in"
@@ -142,6 +147,9 @@ func (h *Handler) updatePhoenixSettings(w http.ResponseWriter, r *http.Request) 
 			if err := sso.ValidateCallback(s); err != nil {
 				return fieldError(k, "The "+phoenixAttributes()[k]+" "+err.Error()+".")
 			}
+		}
+		if k == mcversions.KeyCatalogURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") {
+			return fieldError(k, "The Version catalog URL must be a full URL.")
 		}
 		if k == KeyLogoURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "/") {
 			return fieldError(k, "The Logo URL must be a full URL or start with /.")

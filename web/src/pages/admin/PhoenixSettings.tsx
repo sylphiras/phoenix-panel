@@ -6,8 +6,8 @@ import { api, useAction, useQuery } from '../../lib/api'
 import { P } from './common'
 import { Webhooks } from '../../components/Webhooks'
 
-// Phoenix-only settings: branding, sign-in providers, server splitting and
-// node health (/api/phoenix/admin/settings/phoenix).
+// Phoenix-only settings: branding, sign-in providers, server splitting,
+// node health and the version switcher (/api/phoenix/admin/settings/phoenix).
 
 type Values = Record<string, string>
 
@@ -19,7 +19,7 @@ interface Response {
   }
 }
 
-type Section = 'branding' | 'sso' | 'splitting' | 'nodes' | 'monitoring'
+type Section = 'branding' | 'sso' | 'splitting' | 'nodes' | 'versions' | 'monitoring'
 
 const consoles: Record<string, string> = {
   discord: 'https://discord.com/developers/applications',
@@ -47,6 +47,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
     sso: ['phoenix:sso:'],
     splitting: ['phoenix:split:'],
     nodes: ['phoenix:node_health:'],
+    versions: ['phoenix:versions:'],
     monitoring: ['phoenix:stats:', 'phoenix:alerts:'],
   }[section]
 
@@ -204,6 +205,20 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
               <Input type="number" min={15} max={3600} value={f['phoenix:node_health:interval'] ?? ''} onChange={set('phoenix:node_health:interval')} />
             </Field>
           </div>
+          {footer}
+        </div>
+      </Card>
+    )
+  }
+  if (section === 'versions') {
+    body = (
+      <Card title={t('settings.versions.title')}>
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">{t('settings.versions.hint')}</p>
+          {toggle('phoenix:versions:enabled', t('settings.versions.enabled'))}
+          <Field label={t('settings.versions.catalog')} hint={t('settings.versions.catalogHint')}>
+            <Input value={f['phoenix:versions:catalog_url'] ?? ''} onChange={set('phoenix:versions:catalog_url')} placeholder="https://versions.mcjars.app" />
+          </Field>
           {footer}
         </div>
       </Card>

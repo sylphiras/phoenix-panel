@@ -30,7 +30,8 @@
     "startup": "Startup",
     "settings": "Settings",
     "activity": "Activity",
-    "split": "Split"
+    "split": "Split",
+    "version": "Version"
   },
   "power": {
     "start": "Start",
@@ -238,5 +239,68 @@
     "mergeTitle": "Merge {{name}} back?",
     "mergeBody": "{{name}} and all of its files and backups will be deleted, and its memory, disk and CPU go back to this server. This cannot be undone.",
     "childOf": "This server was split off"
+  },
+  "version": {
+    "current": "Running now",
+    "unknown": "Not switched with Phoenix yet. Pick a version below to install it.",
+    "buildName": "build {{build}}",
+    "jarFile": "Jar file",
+    "java": "Java",
+    "switched": "Switched",
+    "switchTitle": "Switch version",
+    "hint": "Change the Minecraft version or server type without reinstalling. Phoenix downloads the new server files straight into this server.",
+    "noPermission": "You need permission to change startup settings and files to switch this server's version.",
+    "type": "Server type",
+    "plugins": "Plugins",
+    "mods": "Mods",
+    "loaders": {
+      "VANILLA": "Official server",
+      "PAPER": "Plugins, fast",
+      "PURPUR": "Paper plus extras",
+      "FABRIC": "Lightweight mods",
+      "FORGE": "Classic mods",
+      "NEOFORGE": "Modern Forge mods"
+    },
+    "version": "Minecraft version",
+    "loading": "Loading versions…",
+    "needsJava": "Needs Java {{java}}. Phoenix switches the Docker image if your egg has it.",
+    "build": "Build",
+    "latestBuild": "Latest ({{build}})",
+    "experimental": "experimental",
+    "snapshots": "Show snapshots and pre-releases",
+    "backup": "Back up the server first",
+    "backupHint": "Recommended. The switch waits for the backup to finish and stops if it fails.",
+    "backupNoPermission": "You don't have permission to create backups.",
+    "backupNone": "This server has no backup slots, so no backup can be made.",
+    "backupFull": "All backup slots are in use. Delete a backup to make one before switching.",
+    "keeps": "Worlds, plugins, mods and config files stay. Going to an older version or between plugin and mod loaders can make worlds, plugins or mods incompatible, so keep the backup on.",
+    "stopFirst": "Stop the server to switch.",
+    "submit": "Switch version",
+    "confirmTitle": "Switch to {{loader}} {{version}}?",
+    "confirmBody": "This server will be switched to {{loader}} {{version}} (build {{build}}). The server jar is replaced; your worlds and files stay.",
+    "confirmBackup": "A backup is made first.",
+    "confirmNoBackup": "No backup is made first.",
+    "progressTitle": "Switching to {{loader}} {{version}}",
+    "progressHint": "You can leave this page; the switch keeps running. Start the server once it is done.",
+    "steps": {
+      "backup": "Backing up",
+      "installing": "Installing files",
+      "done": "Done"
+    },
+    "failed": "The switch failed.",
+    "openStartup": "Open Startup",
+    "history": "Version history",
+    "noHistory": "No switches yet",
+    "noHistoryBody": "Version switches made here show up in this list.",
+    "switchedTo": "Switched to",
+    "status": "Status",
+    "by": "By",
+    "when": "When",
+    "statuses": {
+      "backup": "Backing up",
+      "installing": "Installing",
+      "done": "Done",
+      "failed": "Failed"
+    }
   }
 }

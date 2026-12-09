@@ -19,7 +19,14 @@ export interface SiteConfig {
   logo_url: string
   recaptcha: { enabled: boolean; site_key: string }
   sso: { id: string; name: string }[]
-  features: { server_splitting: boolean; node_health: boolean; node_health_users: boolean; graphs?: boolean; server_alerts?: boolean }
+  features: {
+    server_splitting: boolean
+    node_health: boolean
+    node_health_users: boolean
+    graphs?: boolean
+    server_alerts?: boolean
+    version_switcher?: boolean
+  }
   /** The public demo account, when the panel runs as the public demo. */
   demo?: { username: string; password: string } | null
 }
