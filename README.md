@@ -21,7 +21,7 @@ you already run.
 On a Debian, Ubuntu or RHEL-compatible server, as root:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/sylphiras/phoenix-panel/main/install.sh | bash
+curl -sSL https://raw.githubusercontent.com/sylphiras/phoenix-panel/main/install.sh | bash -s -- --install --from-source
 ```
 
 The installer asks a few questions and sets up everything: MariaDB (or your
