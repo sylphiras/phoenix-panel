@@ -76,17 +76,27 @@ export function Files() {
       const r = await api.get<Item<{ url: string }>>(`${base}/files/download${qs({ file: join(dir, f.name) })}`)
       window.location.assign(r.attributes.url)
     })
-  const uploadFiles = (list: FileList | File[] | null) =>
-    list &&
-    list.length > 0 &&
-    action.run(async () => {
+  const uploadFiles = (list: FileList | File[] | null) => {
+    // Copy the files first: a FileList is live, and clearing the file input
+    // (so the same file can be picked again) empties it before the upload runs.
+    const picked = Array.from(list ?? [])
+    if (picked.length === 0) return
+    return action.run(async () => {
       const r = await api.get<Item<{ url: string }>>(`${base}/files/upload`)
       const form = new FormData()
-      for (const f of Array.from(list)) form.append('files', f)
+      for (const f of picked) form.append('files', f, f.name)
       const res = await fetch(`${r.attributes.url}&directory=${encodeURIComponent(dir)}`, { method: 'POST', body: form })
-      if (!res.ok) throw new Error(t('files.uploadFailed'))
+      if (!res.ok) {
+        // Wings answers {"error": "..."}; show its reason when there is one.
+        const reason = await res
+          .json()
+          .then((b: { error?: string }) => b.error)
+          .catch(() => undefined)
+        throw new Error(reason ? `${t('files.uploadFailed')} ${reason}` : t('files.uploadFailed'))
+      }
       await refresh()
     })
+  }
   const run = (fn: () => Promise<unknown>) => action.run(async () => (await fn(), await refresh()))
   const compress = (names: string[]) => run(() => api.post(`${base}/files/compress`, { root: dir, files: names }))
   const decompress = (f: FileObject) => run(() => api.post(`${base}/files/decompress`, { root: dir, file: f.name }))
