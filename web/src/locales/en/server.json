@@ -88,7 +88,14 @@
       "fileName": "File name",
       "language": "Language",
       "saved": "Saved",
-      "unsaved": "Unsaved changes"
+      "unsaved": "Unsaved changes",
+      "savedBy": "Saved by {{name}}",
+      "live": "Live",
+      "liveHint": "Changes are shared live with everyone who has this file open.",
+      "reconnecting": "Reconnecting…",
+      "editingWith": "Also here:",
+      "viewing": "viewing",
+      "you": "You"
     },
     "actions": "Actions",
     "move": "Move",
