@@ -20,6 +20,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
+	"github.com/sylphiras/phoenix-panel/internal/domains"
 	"github.com/sylphiras/phoenix-panel/internal/hashids"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/models"
@@ -56,6 +57,8 @@ type Handler struct {
 	Databases *databases.Manager
 	// Alerts manages alert webhooks (nil disables the routes).
 	Alerts *alerts.Service
+	// Domains links subdomains to servers (nil disables the routes).
+	Domains *domains.Service
 	// Versions switches Minecraft versions (Phoenix).
 	Versions *mcversions.Service
 
@@ -191,6 +194,8 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	h.alertRoutes(r)
 	// Phoenix: Minecraft version switcher.
 	r.Route("/versions", h.versionRoutes)
+	// Phoenix: domain manager.
+	h.domainRoutes(r)
 
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))

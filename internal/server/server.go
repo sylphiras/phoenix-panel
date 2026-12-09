@@ -26,6 +26,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
 	"github.com/sylphiras/phoenix-panel/internal/demo"
+	"github.com/sylphiras/phoenix-panel/internal/domains"
 	"github.com/sylphiras/phoenix-panel/internal/extensions"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
@@ -69,6 +70,7 @@ type Server struct {
 	stats      *stats.Collector
 	alerts     *alerts.Service
 	versions   *mcversions.Service
+	domains    *domains.Service
 	sso        *sso.Handler
 	exts       *extensions.Handler
 }
@@ -122,6 +124,7 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s.stats = &stats.Collector{DB: db, Wings: s.wings, Settings: s.settings, Log: log, OnSamples: s.alerts.OnSamples}
 	s.versions = &mcversions.Service{DB: db, Wings: s.wings, Backups: s.backups, Settings: s.settings, Log: log,
 		Catalog: &mcversions.Catalog{BaseURL: func(ctx context.Context) string { return s.settings.Get(ctx, mcversions.KeyCatalogURL) }}}
+	s.domains = &domains.Service{DB: db, Enc: enc, Settings: s.settings, Log: log}
 	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
 		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
@@ -143,6 +146,9 @@ func (s *Server) Background(ctx context.Context) {
 	}
 	if s.stats != nil {
 		go s.stats.Loop(ctx)
+	}
+	if s.domains != nil {
+		go s.domains.Loop(ctx)
 	}
 	if s.sessions == nil {
 		return
@@ -235,6 +241,7 @@ func (s *Server) Routes() http.Handler {
 					r.Route("/alerts/webhooks", func(r chi.Router) {
 						s.alerts.Routes(r, func(*http.Request) (*uint32, error) { return nil, nil })
 					})
+					r.Route("/domains", s.domains.AdminRoutes)
 				})
 				r.Group(func(r chi.Router) {
 					r.Use(s.statefulSession, s.auth.Middleware, auth.RequireClientKey, s.rateLimiter(s.cfg.ClientRateLimit).Middleware)
@@ -261,7 +268,7 @@ func (s *Server) Routes() http.Handler {
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)
@@ -402,6 +409,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		Graphs          bool `json:"graphs"`
 		ServerAlerts    bool `json:"server_alerts"`
 		VersionSwitcher bool `json:"version_switcher"`
+		Domains         bool `json:"domains"`
 	}
 	out := struct {
 		Name          string     `json:"name"`
@@ -430,6 +438,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 			Graphs:          s.settings.Bool(ctx, stats.KeyEnabled),
 			ServerAlerts:    s.settings.Bool(ctx, alerts.KeyEnabled) && s.settings.Bool(ctx, alerts.KeyServerWebhooks),
 			VersionSwitcher: s.settings.Bool(ctx, mcversions.KeyEnabled),
+			Domains:         s.settings.Bool(ctx, domains.KeyEnabled),
 		}
 		if s.sso != nil {
 			for _, p := range s.sso.Enabled(ctx) {
