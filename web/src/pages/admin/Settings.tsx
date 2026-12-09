@@ -17,13 +17,14 @@ interface MailResponse {
   data: { driver: string; settings: Record<string, string | number>; password_set: boolean }
 }
 
-type Section = 'general' | 'appearance' | 'sso' | 'splitting' | 'nodes'
+type Section = 'general' | 'appearance' | 'sso' | 'splitting' | 'nodes' | 'versions' | 'monitoring'
 
 export function AdminSettings() {
   const { t } = useTranslation('admin')
+  const { t: tm } = useTranslation('monitoring')
   const [section, setSection] = useState<Section>(() => {
     const h = window.location.hash.slice(1)
-    return (['general', 'appearance', 'sso', 'splitting', 'nodes'] as const).find((x) => x === h) ?? 'general'
+    return (['general', 'appearance', 'sso', 'splitting', 'nodes', 'versions', 'monitoring'] as const).find((x) => x === h) ?? 'general'
   })
   const q = useQuery<SettingsResponse>(`${P}/settings`)
   const go = (s: Section) => {
@@ -33,14 +34,14 @@ export function AdminSettings() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap gap-1 rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-1 text-sm sm:inline-flex">
-        {(['general', 'appearance', 'sso', 'splitting', 'nodes'] as const).map((s) => (
+        {(['general', 'appearance', 'sso', 'splitting', 'nodes', 'versions', 'monitoring'] as const).map((s) => (
           <button
             key={s}
             type="button"
             onClick={() => go(s)}
             className={`rounded-lg px-3 py-1.5 transition-colors ${section === s ? 'bg-tint/[0.08] text-fg' : 'text-zinc-400 hover:text-zinc-200'}`}
           >
-            {t(`settings.sections.${s}`)}
+            {s === 'monitoring' ? tm('settings.section') : t(`settings.sections.${s}`)}
           </button>
         ))}
       </div>
@@ -61,6 +62,8 @@ export function AdminSettings() {
       {section === 'sso' && <PhoenixSettings section="sso" />}
       {section === 'splitting' && <PhoenixSettings section="splitting" />}
       {section === 'nodes' && <PhoenixSettings section="nodes" />}
+      {section === 'versions' && <PhoenixSettings section="versions" />}
+      {section === 'monitoring' && <PhoenixSettings section="monitoring" />}
     </div>
   )
 }

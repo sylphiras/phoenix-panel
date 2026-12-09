@@ -367,7 +367,8 @@
       "appearance": "Appearance",
       "sso": "Sign-in providers",
       "splitting": "Server splitting",
-      "nodes": "Node health"
+      "nodes": "Node health",
+      "versions": "Version switcher"
     },
     "appearance": {
       "presets": "Presets",
@@ -458,6 +459,13 @@
       "publicHint": "Users see whether the nodes their servers run on are online, and their uptime. Hardware details stay admin-only.",
       "interval": "Check interval",
       "intervalHint": "Seconds (15–3600)."
+    },
+    "versions": {
+      "title": "Minecraft version switcher",
+      "hint": "Lets users switch a Minecraft server to another game version or server type (Vanilla, Paper, Purpur, Fabric, Forge, NeoForge) from the server's Version page, without a reinstall. Worlds, plugins and settings stay; only the server jar and the loader's own files change.",
+      "enabled": "Allow switching versions",
+      "catalog": "Version catalog URL",
+      "catalogHint": "An MCJars-compatible versions API. Leave empty for the public one at versions.mcjars.app. Wings downloads the files, so nodes need internet access."
     }
   },
   "extensions": {

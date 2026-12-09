@@ -27,6 +27,7 @@ import {
   Textarea,
 } from '../../components/ui'
 import { api, useAction, useQuery, type Item, type List } from '../../lib/api'
+import { useSite } from '../../lib/site'
 import { dateTime, relative } from '../../lib/format'
 import { HttpError } from '../../lib/http'
 import { ssoErrorKey, type SsoProvider } from '../../lib/sso'
@@ -35,6 +36,8 @@ import { SsoIcon } from '../../components/SsoIcon'
 
 export function AccountLayout() {
   const { t } = useTranslation('account')
+  const { t: td } = useTranslation('domains')
+  const site = useSite()
   const { user } = useUser()
   const location = useLocation()
   const extTabs = useExtensionRoutes('account')
@@ -50,6 +53,7 @@ export function AccountLayout() {
           { to: '/account', label: t('tabs.overview'), end: true },
           { to: '/account/api', label: t('tabs.api') },
           { to: '/account/ssh', label: t('tabs.ssh') },
+          ...(site?.features.user_domains ? [{ to: '/account/domains', label: td('tabs.account') }] : []),
           { to: '/account/activity', label: t('tabs.activity') },
           ...extTabs,
         ]}

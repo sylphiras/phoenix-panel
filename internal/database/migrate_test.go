@@ -70,9 +70,9 @@ func TestMigrateFreshDatabase(t *testing.T) {
 	if len(status.Applied) < 2 || status.Applied[0] != BaselineVersion {
 		t.Errorf("applied = %v", status.Applied)
 	}
-	// 35 Pterodactyl tables + phoenix_migrations + 5 Phoenix feature tables.
-	if n := countTables(t, db); n != 41 {
-		t.Errorf("tables = %d, want 41", n)
+	// 35 Pterodactyl tables + phoenix_migrations + 11 Phoenix feature tables.
+	if n := countTables(t, db); n != 47 {
+		t.Errorf("tables = %d, want 47", n)
 	}
 	var laravel int
 	if err := db.Get(&laravel, "SELECT COUNT(*) FROM migrations"); err != nil {

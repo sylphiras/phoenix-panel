@@ -4,9 +4,10 @@ import { SsoIcon } from '../../components/SsoIcon'
 import { Button, Card, Copyable, ErrorText, Field, Input, Loading, SuccessText, Toggle } from '../../components/ui'
 import { api, useAction, useQuery } from '../../lib/api'
 import { P } from './common'
+import { Webhooks } from '../../components/Webhooks'
 
-// Phoenix-only settings: sign-in providers, server splitting and
-// node health (/api/phoenix/admin/settings/phoenix).
+// Phoenix-only settings: sign-in providers, server splitting,
+// node health and the version switcher (/api/phoenix/admin/settings/phoenix).
 
 type Values = Record<string, string>
 
@@ -18,7 +19,7 @@ interface Response {
   }
 }
 
-type Section = 'sso' | 'splitting' | 'nodes'
+type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'monitoring'
 
 const consoles: Record<string, string> = {
   discord: 'https://discord.com/developers/applications',
@@ -41,14 +42,20 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const bool = (k: string) => f[k] === 'true'
   const toggle = (k: string, label: string) => <Toggle checked={bool(k)} onChange={(v) => setF({ ...f, [k]: String(v) })} label={label} />
-  const prefix = { sso: 'phoenix:sso:', splitting: 'phoenix:split:', nodes: 'phoenix:node_health:' }[section]
+  const prefixes = {
+    sso: ['phoenix:sso:'],
+    splitting: ['phoenix:split:'],
+    nodes: ['phoenix:node_health:'],
+    versions: ['phoenix:versions:'],
+    monitoring: ['phoenix:stats:', 'phoenix:alerts:'],
+  }[section]
 
   const save = async () => {
     setSaved(false)
     const body: Record<string, string | number | null> = {}
     for (const [k, v] of Object.entries(f)) {
-      if (!k.startsWith(prefix)) continue
-      body[k] = /:(max_splits|min_\w+|max_\w+|interval)$/.test(k) ? Number(v) || 0 : v
+      if (!prefixes.some((p) => k.startsWith(p))) continue
+      body[k] = /:(max_splits|min_\w+|max_\w+|interval|retention_days|cpu|memory|disk|duration|cooldown|node_failures)$/.test(k) ? Number(v) || 0 : v
     }
     for (const [k, v] of Object.entries(secrets)) if (v) body[k] = v
     if (await a.run(() => api.patch(`${P}/settings/phoenix`, body))) {
@@ -188,5 +195,74 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
       </Card>
     )
   }
+  if (section === 'versions') {
+    body = (
+      <Card title={t('settings.versions.title')}>
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">{t('settings.versions.hint')}</p>
+          {toggle('phoenix:versions:enabled', t('settings.versions.enabled'))}
+          <Field label={t('settings.versions.catalog')} hint={t('settings.versions.catalogHint')}>
+            <Input value={f['phoenix:versions:catalog_url'] ?? ''} onChange={set('phoenix:versions:catalog_url')} placeholder="https://versions.mcjars.app" />
+          </Field>
+          {footer}
+        </div>
+      </Card>
+    )
+  }
+  if (section === 'monitoring') body = <MonitoringSettings f={f} set={set} toggle={toggle} footer={footer} />
   return body
+}
+
+function MonitoringSettings({
+  f,
+  set,
+  toggle,
+  footer,
+}: {
+  f: Values
+  set: (k: string) => (e: { target: { value: string } }) => void
+  toggle: (k: string, label: string) => ReactNode
+  footer: ReactNode
+}) {
+  const { t } = useTranslation('monitoring')
+  const num = (key: string, label: string, hint: string, min: number, max: number) => (
+    <Field label={label} hint={hint}>
+      <Input type="number" min={min} max={max} value={f[key] ?? ''} onChange={set(key)} />
+    </Field>
+  )
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card title={t('settings.graphsTitle')}>
+          <div className="space-y-4">
+            <p className="text-sm text-zinc-400">{t('settings.graphsHint')}</p>
+            {toggle('phoenix:stats:enabled', t('settings.graphsEnabled'))}
+            <div className="grid gap-4 sm:grid-cols-2">
+              {num('phoenix:stats:interval', t('settings.interval'), t('settings.intervalHint'), 15, 3600)}
+              {num('phoenix:stats:retention_days', t('settings.retention'), t('settings.retentionHint'), 1, 90)}
+            </div>
+          </div>
+        </Card>
+        <Card title={t('settings.alertsTitle')}>
+          <div className="space-y-4">
+            <p className="text-sm text-zinc-400">{t('settings.alertsHint')}</p>
+            {toggle('phoenix:alerts:enabled', t('settings.alertsEnabled'))}
+            {toggle('phoenix:alerts:server_webhooks', t('settings.serverWebhooks'))}
+            <div className="grid gap-4 sm:grid-cols-3">
+              {num('phoenix:alerts:cpu', t('settings.cpu'), t('settings.percent'), 1, 100)}
+              {num('phoenix:alerts:memory', t('settings.memory'), t('settings.percent'), 1, 100)}
+              {num('phoenix:alerts:disk', t('settings.disk'), t('settings.percent'), 1, 100)}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {num('phoenix:alerts:duration', t('settings.duration'), t('settings.durationHint'), 0, 1440)}
+              {num('phoenix:alerts:cooldown', t('settings.cooldown'), t('settings.cooldownHint'), 1, 10080)}
+              {num('phoenix:alerts:node_failures', t('settings.nodeFailures'), t('settings.nodeFailuresHint'), 1, 100)}
+            </div>
+          </div>
+        </Card>
+      </div>
+      {footer}
+      <Webhooks endpoint={`${P}/alerts/webhooks`} hint={t('alerts.adminHint')} />
+    </div>
+  )
 }
