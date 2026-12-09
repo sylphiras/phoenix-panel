@@ -53,7 +53,10 @@ func phoenixRules() api.Rules {
 		{Field: mcversions.KeyEnabled, Rules: boolRule()},
 		{Field: mcversions.KeyCatalogURL, Rules: "sometimes|nullable|string|max:500"},
 		{Field: domains.KeyEnabled, Rules: boolRule()},
+		{Field: domains.KeyUserDomains, Rules: boolRule()},
 		{Field: domains.KeyMaxPerServer, Rules: "sometimes|required|integer|between:0,100"},
+		{Field: domains.KeyMaxPerUser, Rules: "sometimes|required|integer|between:0,100"},
+		{Field: domains.KeyPanelAddress, Rules: "sometimes|nullable|string|max:191"},
 	}
 	for _, p := range sso.Providers {
 		rules = append(rules,
@@ -96,7 +99,10 @@ func phoenixAttributes() map[string]string {
 		mcversions.KeyEnabled:    "Version switcher",
 		mcversions.KeyCatalogURL: "Version catalog URL",
 		domains.KeyEnabled:       "Domain manager",
+		domains.KeyUserDomains:   "Users can connect their own domains",
 		domains.KeyMaxPerServer:  "Domains per server",
+		domains.KeyMaxPerUser:    "Domains per user",
+		domains.KeyPanelAddress:  "Panel address for websites",
 	}
 	for _, p := range sso.Providers {
 		a[sso.Key(p.ID, "enabled")] = p.Name + " sign-in"

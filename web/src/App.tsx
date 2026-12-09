@@ -33,6 +33,8 @@ const AdminExtensions = lazy(() => import('./pages/admin/Extensions').then((m) =
 const AdminExtensionView = lazy(() => import('./pages/admin/Extensions').then((m) => ({ default: m.AdminExtensionView })))
 const AdminDomains = lazy(() => import('./pages/admin/Domains').then((m) => ({ default: m.AdminDomains })))
 const AdminZoneRecords = lazy(() => import('./pages/admin/Domains').then((m) => ({ default: m.AdminZoneRecords })))
+const AccountDomains = lazy(() => import('./pages/account/Domains').then((m) => ({ default: m.AccountDomains })))
+const AccountZoneRecords = lazy(() => import('./pages/account/Domains').then((m) => ({ default: m.AccountZoneRecords })))
 const AdminUsers = lazy(() => import('./pages/admin/Users').then((m) => ({ default: m.AdminUsers })))
 const Alerts = lazy(() => import('./pages/server/Alerts').then((m) => ({ default: m.Alerts })))
 const Graphs = lazy(() => import('./pages/server/Graphs').then((m) => ({ default: m.Graphs })))
@@ -91,6 +93,8 @@ const router = createBrowserRouter([
           { index: true, element: <AccountOverview /> },
           { path: 'api', element: <ApiKeys /> },
           { path: 'ssh', element: <SshKeys /> },
+          { path: 'domains', element: <AccountDomains /> },
+          { path: 'domains/:zoneId', element: <AccountZoneRecords /> },
           { path: 'activity', element: <AccountActivity /> },
           { path: 'ext/:ext/*', element: <ExtensionPage area="account" /> },
         ],

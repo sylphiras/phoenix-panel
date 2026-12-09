@@ -1,51 +1,37 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge, Button, Card, ConfirmButton, Copyable, Empty, ErrorText, Field, Input, Loading, Modal, Select, Table, Td } from '../../components/ui'
+import { Link } from 'react-router'
+import { RecordsToAdd } from '../../components/DnsRecords'
+import { Badge, Button, Card, ConfirmButton, Copyable, Empty, ErrorText, Field, Input, Loading, Modal, Select, Toggle } from '../../components/ui'
 import { api, useAction, useQuery } from '../../lib/api'
+import { joinAddress, statusTone, type DomainSettings, type ServerDomain } from '../../lib/domains'
 import { relative } from '../../lib/format'
 import { useServer } from './context'
 
-// The domain manager (Phoenix): subdomains of the panel's DNS zones that
-// point at this server.
+// The domain manager (Phoenix): host names of the user's own domains (or
+// panel domains) linked to this server, as a game address or a website.
 
-export interface ServerDomain {
+interface Alloc {
   id: number
-  name: string
-  subdomain: string
-  zone_id: number
-  zone: string
-  allocation_id: number | null
-  address: string
-  record_type: string | null
-  target: string | null
-  srv_service: string | null
-  srv_port: number | null
-  status: 'active' | 'pending' | 'error'
-  last_error: string | null
-  synced_at: string | null
-  server_name?: string | null
-  server_identifier?: string | null
+  ip: string
+  alias: string | null
+  port: number
+  primary: boolean
 }
 
 interface Response {
   data: {
     domains: ServerDomain[]
-    zones: { id: number; domain: string }[]
-    allocations: { id: number; ip: string; alias: string | null; port: number; primary: boolean }[]
+    zones: { id: number; domain: string; own: boolean; provider: string }[]
+    allocations: Alloc[]
     services: { id: string; name: string; label: string }[]
     max_domains: number
     can_write: boolean
+    settings: DomainSettings
   }
 }
 
-export const statusTone = { active: 'green', pending: 'amber', error: 'red' } as const
-
-/** The address players type: the domain alone when an SRV record carries the port. */
-export function joinAddress(d: ServerDomain): string {
-  if (d.srv_service || !d.address) return d.name
-  const port = d.address.slice(d.address.lastIndexOf(':') + 1)
-  return `${d.name}:${port}`
-}
+const addr = (x: Alloc) => `${x.alias ?? x.ip}:${x.port}`
 
 export function Domains() {
   const { t } = useTranslation('domains')
@@ -53,75 +39,44 @@ export function Domains() {
   const endpoint = `${base}/domains`
   const q = useQuery<Response>(endpoint)
   const [adding, setAdding] = useState(false)
-  const a = useAction()
   if (!q.data) return q.error ? <ErrorText>{q.error.message}</ErrorText> : <Loading />
   const d = q.data.data
   const full = d.domains.length >= d.max_domains
-  const serviceName = (id: string | null) => d.services.find((s) => s.id === id)?.name ?? t('server.noSrv')
 
   return (
-    <Card
-      title={t('server.title')}
-      actions={
-        d.can_write && (
-          <Button variant="primary" size="sm" disabled={full || d.zones.length === 0} onClick={() => setAdding(true)}>
-            {t('server.add')}
-          </Button>
-        )
-      }
-    >
-      <div className="space-y-4">
-        <p className="text-sm text-zinc-400">{t('server.hint')}</p>
-        {d.zones.length === 0 && <p className="text-sm text-amber-300">{t('server.noZones')}</p>}
-        {!d.can_write && <p className="text-xs text-zinc-500">{t('server.readOnly')}</p>}
-        {full && d.can_write && <p className="text-xs text-zinc-500">{t('server.limitReached', { max: d.max_domains })}</p>}
-        <ErrorText>{a.error}</ErrorText>
-        {d.domains.length === 0 ? (
-          <Empty title={t('server.empty')} body={t('server.emptyBody')} />
-        ) : (
-          <Table head={[t('server.domain'), t('server.pointsTo'), t('server.srv'), '']}>
-            {d.domains.map((x) => (
-              <tr key={x.id}>
-                <Td>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Copyable value={joinAddress(x)} />
-                    <Badge tone={statusTone[x.status]}>{t(`status.${x.status}`)}</Badge>
-                  </div>
-                  {x.last_error && <p className="mt-1 text-xs text-rose-300">{x.last_error}</p>}
-                  {x.synced_at && !x.last_error && <p className="mt-0.5 text-xs text-zinc-500">{t('server.lastSynced', { when: relative(x.synced_at) })}</p>}
-                </Td>
-                <Td className="text-xs text-zinc-400">
-                  <div className="font-mono">{x.address || '—'}</div>
-                  {x.record_type && (
-                    <div className="text-zinc-500">
-                      {x.record_type} → {x.target}
-                    </div>
-                  )}
-                </Td>
-                <Td className="text-xs text-zinc-400">{serviceName(x.srv_service)}</Td>
-                <Td className="text-end whitespace-nowrap">
-                  {d.can_write && (
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" busy={a.busy} onClick={() => void a.run(async () => (await api.post(`${endpoint}/${x.id}/sync`), await q.reload()))}>
-                        {t('server.sync')}
-                      </Button>
-                      <ConfirmButton
-                        label={t('server.remove')}
-                        title={t('server.removeTitle')}
-                        body={t('server.removeBody', { name: x.name })}
-                        onConfirm={async () => {
-                          await api.del(`${endpoint}/${x.id}`)
-                          await q.reload()
-                        }}
-                      />
-                    </div>
-                  )}
-                </Td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </div>
+    <div className="space-y-6">
+      <Card
+        title={t('server.title')}
+        actions={
+          d.can_write && (
+            <Button variant="primary" size="sm" disabled={full || d.zones.length === 0} onClick={() => setAdding(true)}>
+              {t('server.add')}
+            </Button>
+          )
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">{t('server.hint')}</p>
+          {d.zones.length === 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-sm text-zinc-300">
+              {t('server.noZones')}
+              {d.settings.user_domains && (
+                <Link to="/account/domains">
+                  <Button size="sm" variant="primary">
+                    {t('server.connectOwn')}
+                  </Button>
+                </Link>
+              )}
+            </div>
+          )}
+          {!d.can_write && <p className="text-xs text-zinc-500">{t('server.readOnly')}</p>}
+          {full && d.can_write && <p className="text-xs text-zinc-500">{t('server.limitReached', { max: d.max_domains })}</p>}
+          {d.domains.length === 0 && <Empty title={t('server.empty')} body={t('server.emptyBody')} />}
+        </div>
+      </Card>
+      {d.domains.map((x) => (
+        <DomainCard key={x.id} domain={x} endpoint={endpoint} canWrite={d.can_write} services={d.services} onChanged={q.reload} />
+      ))}
       {adding && (
         <AddDomain
           endpoint={endpoint}
@@ -133,24 +88,152 @@ export function Domains() {
           }}
         />
       )}
+    </div>
+  )
+}
+
+function DomainCard({
+  domain: x,
+  endpoint,
+  canWrite,
+  services,
+  onChanged,
+}: {
+  domain: ServerDomain
+  endpoint: string
+  canWrite: boolean
+  services: Response['data']['services']
+  onChanged: () => Promise<void>
+}) {
+  const { t } = useTranslation('domains')
+  const a = useAction()
+  const service = services.find((s) => s.id === x.srv_service)
+  return (
+    <Card
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          <Copyable value={joinAddress(x)} />
+          <Badge tone={statusTone[x.status]}>{t(`status.${x.status}`)}</Badge>
+          <Badge>{t(`kinds.${x.kind}`)}</Badge>
+          {x.kind === 'website' && x.https && <Badge tone="green">HTTPS</Badge>}
+        </span>
+      }
+      actions={
+        canWrite && (
+          <>
+            {x.kind === 'website' && x.status === 'active' && (
+              <a href={x.address} target="_blank" rel="noreferrer">
+                <Button size="sm">{t('server.open')}</Button>
+              </a>
+            )}
+            <Button size="sm" busy={a.busy} onClick={() => void a.run(async () => (await api.post(`${endpoint}/${x.id}/sync`), await onChanged()))}>
+              {x.manual ? t('server.sync') : t('server.syncCloudflare')}
+            </Button>
+            <ConfirmButton
+              label={t('server.remove')}
+              title={t('server.removeTitle')}
+              body={x.manual ? t('server.removeBodyManual', { name: x.name }) : t('server.removeBody', { name: x.name })}
+              onConfirm={async () => {
+                await api.del(`${endpoint}/${x.id}`)
+                await onChanged()
+              }}
+            />
+          </>
+        )
+      }
+    >
+      <div className="space-y-3">
+        <ErrorText>{a.error}</ErrorText>
+        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-zinc-500">{t('server.pointsTo')}</dt>
+            <dd className="font-mono text-zinc-200">
+              {x.kind === 'website' ? `:${x.port}` : x.record_type ? `${x.record_type} ${x.target}` : '—'}
+            </dd>
+          </div>
+          {x.kind === 'game' && (
+            <div>
+              <dt className="text-xs text-zinc-500">{t('server.service')}</dt>
+              <dd className="text-zinc-200">{service ? `${service.name}` : t('server.serviceNone')}</dd>
+            </div>
+          )}
+          {x.synced_at && (
+            <div>
+              <dt className="text-xs text-zinc-500">{t('server.checked')}</dt>
+              <dd className="text-zinc-200">{relative(x.synced_at)}</dd>
+            </div>
+          )}
+        </dl>
+        {x.last_error && <p className={`text-sm ${x.status === 'waiting' ? 'text-amber-300' : 'text-rose-300'}`}>{x.last_error}</p>}
+        {x.records.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs text-zinc-400">{x.manual ? t('server.addRecords') : t('server.addRecordsCloudflare')}</p>
+            <RecordsToAdd records={x.records} domain={x.zone} />
+          </div>
+        )}
+      </div>
     </Card>
+  )
+}
+
+function KindChoice({ value, onChange }: { value: 'game' | 'website'; onChange: (v: 'game' | 'website') => void }) {
+  const { t } = useTranslation('domains')
+  const opt = (id: 'game' | 'website', body: string) => (
+    <button
+      type="button"
+      onClick={() => onChange(id)}
+      aria-pressed={value === id}
+      className={`rounded-xl border p-3 text-start transition ${value === id ? 'border-ember-500 bg-ember-500/10' : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05]'}`}
+    >
+      <div className="text-sm font-medium text-white">{t(`kinds.${id}`)}</div>
+      <div className="mt-1 text-xs text-zinc-400">{body}</div>
+    </button>
+  )
+  return (
+    <fieldset>
+      <legend className="mb-2 text-xs font-medium tracking-wide text-zinc-400 uppercase">{t('server.what')}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {opt('game', t('server.gameBody'))}
+        {opt('website', t('server.websiteBody'))}
+      </div>
+    </fieldset>
   )
 }
 
 function AddDomain({ endpoint, data, onClose, onSaved }: { endpoint: string; data: Response['data']; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation('domains')
-  const [sub, setSub] = useState('')
+  const [kind, setKind] = useState<'game' | 'website'>('game')
+  const [sub, setSub] = useState('play')
   const [zone, setZone] = useState(String(data.zones[0]?.id ?? ''))
+  const nonPrimary = data.allocations.find((x) => !x.primary)
   const [alloc, setAlloc] = useState('')
   const [service, setService] = useState(data.services[0]?.id ?? '')
+  const [https, setHttps] = useState(data.settings.https_available)
   const a = useAction()
   const primary = data.allocations.find((x) => x.primary)
-  const addr = (x: { ip: string; alias: string | null; port: number }) => `${x.alias ?? x.ip}:${x.port}`
-  const zoneName = data.zones.find((z) => String(z.id) === zone)?.domain ?? ''
+  const websiteAlloc = alloc || String(primary?.id ?? '')
+  const z = data.zones.find((x) => String(x.id) === zone)
+  const host = sub.trim() ? `${sub.trim().toLowerCase()}.${z?.domain ?? ''}` : (z?.domain ?? '')
+  const changeKind = (k: 'game' | 'website') => {
+    setKind(k)
+    if (k === 'website') {
+      if (sub === 'play') setSub('map')
+      if (!alloc && nonPrimary) setAlloc(String(nonPrimary.id))
+    } else if (sub === 'map') setSub('play')
+  }
   const save = async () => {
-    const body = { zone_id: Number(zone), subdomain: sub.trim().toLowerCase(), allocation_id: alloc ? Number(alloc) : null, srv_service: service || null }
+    const body = {
+      kind,
+      zone_id: Number(zone),
+      subdomain: sub.trim().toLowerCase(),
+      allocation_id: alloc ? Number(alloc) : null,
+      srv_service: kind === 'game' ? service || null : null,
+      https: kind === 'website' && https,
+    }
     if (await a.run(() => api.post(endpoint, body))) await onSaved()
   }
+  const own = data.zones.filter((x) => x.own)
+  const panel = data.zones.filter((x) => !x.own)
   return (
     <Modal open title={t('server.add')} onClose={onClose} wide>
       <form
@@ -160,45 +243,85 @@ function AddDomain({ endpoint, data, onClose, onSaved }: { endpoint: string; dat
           void save()
         }}
       >
+        <KindChoice value={kind} onChange={changeKind} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('server.subdomain')} hint={t('server.subdomainHint')}>
-            <Input value={sub} onChange={(e) => setSub(e.target.value)} placeholder="play" maxLength={63} pattern="[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?" required autoFocus />
+          <Field label={t('server.subdomain')} hint={z?.own ? t('server.subdomainHint') : t('server.subdomainPanelHint')}>
+            <Input value={sub} onChange={(e) => setSub(e.target.value)} placeholder="play" maxLength={120} required={!z?.own} />
           </Field>
           <Field label={t('server.zone')}>
             <Select value={zone} onChange={(e) => setZone(e.target.value)}>
-              {data.zones.map((z) => (
-                <option key={z.id} value={z.id}>
-                  .{z.domain}
-                </option>
-              ))}
+              {own.length > 0 && (
+                <optgroup label={t('server.own')}>
+                  {own.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      .{x.domain}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {panel.length > 0 && (
+                <optgroup label={t('server.panel')}>
+                  {panel.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      .{x.domain}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </Select>
           </Field>
         </div>
-        {sub && (
+        {host && (
           <p className="text-sm text-zinc-300">
-            {t('server.joinWith')} <span className="font-mono text-ember-400">{`${sub.toLowerCase()}.${zoneName}`}</span>
+            {t('server.joinWith')}:{' '}
+            <span className="font-mono text-ember-400">{kind === 'website' ? `${https ? 'https' : 'http'}://${host}` : host}</span>
           </p>
         )}
-        <Field label={t('server.allocation')} hint={t('server.allocationHint')}>
-          <Select value={alloc} onChange={(e) => setAlloc(e.target.value)}>
-            <option value="">{t('server.primaryAllocation', { address: primary ? addr(primary) : '—' })}</option>
-            {data.allocations.map((x) => (
-              <option key={x.id} value={x.id}>
-                {addr(x)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t('server.service')} hint={t('server.serviceHint')}>
-          <Select value={service} onChange={(e) => setService(e.target.value)}>
-            {data.services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.label})
-              </option>
-            ))}
-            <option value="">{t('server.serviceNone')}</option>
-          </Select>
-        </Field>
+        {kind === 'game' ? (
+          <>
+            <Field label={t('server.allocation')} hint={t('server.allocationHint')}>
+              <Select value={alloc} onChange={(e) => setAlloc(e.target.value)}>
+                <option value="">{t('server.primaryAllocation', { address: primary ? addr(primary) : '—' })}</option>
+                {data.allocations.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {addr(x)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t('server.service')} hint={t('server.serviceHint')}>
+              <Select value={service} onChange={(e) => setService(e.target.value)}>
+                {data.services.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.label})
+                  </option>
+                ))}
+                <option value="">{t('server.serviceNone')}</option>
+              </Select>
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field label={t('server.websitePort')} hint={t('server.websitePortHint')}>
+              <Select value={websiteAlloc} onChange={(e) => setAlloc(e.target.value)}>
+                {data.allocations.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.port}
+                    {x.primary ? ` (${t('server.primary')})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {data.settings.https_available ? (
+              <div className="space-y-1">
+                <Toggle checked={https} onChange={setHttps} label={t('server.httpsLabel')} />
+                <p className="text-xs text-zinc-500">{t('server.httpsHint')}</p>
+              </div>
+            ) : (
+              <p className="text-xs text-amber-300">{t('server.httpsUnavailable')}</p>
+            )}
+          </>
+        )}
         <ErrorText>{a.error}</ErrorText>
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t('ui.cancel', { ns: 'common' })}</Button>
