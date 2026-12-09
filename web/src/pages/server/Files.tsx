@@ -165,12 +165,12 @@ export function Files() {
         ) : files.length === 0 && dir === '/' ? (
           <Empty title={t('files.empty')} />
         ) : (
-          <ul className="divide-y divide-white/[0.04]">
+          <ul className="divide-y divide-tint/[0.04]">
             {dir !== '/' && (
               <li>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-start text-sm text-zinc-400 hover:bg-white/[0.03] hover:text-white max-md:min-h-12"
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-start text-sm text-zinc-400 hover:bg-tint/[0.03] hover:text-fg max-md:min-h-12"
                   onClick={() => open(dir.split('/').slice(0, -1).join('/') || '/')}
                 >
                   <span className="size-4 max-md:size-5" />
@@ -199,7 +199,7 @@ export function Files() {
               )
               const nameCls = 'flex min-w-0 flex-1 items-center gap-3 py-2.5 text-start max-md:min-h-12'
               return (
-                <li key={f.name} className={`group flex items-center gap-3 px-4 transition-colors hover:bg-white/[0.03] ${isSel ? 'bg-ember-500/[0.06]' : ''}`}>
+                <li key={f.name} className={`group flex items-center gap-3 px-4 transition-colors hover:bg-tint/[0.03] ${isSel ? 'bg-ember-500/[0.06]' : ''}`}>
                   <input
                     type="checkbox"
                     aria-label={f.name}
@@ -252,7 +252,7 @@ export function Files() {
       )}
       {selected.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-3 md:bottom-6 md:ps-60">
-          <div className="sheet-in flex items-center gap-2 rounded-2xl border border-white/10 bg-ink-850/95 p-2 ps-4 text-sm shadow-2xl backdrop-blur-xl">
+          <div className="sheet-in flex items-center gap-2 rounded-2xl border border-tint/10 bg-ink-850/95 p-2 ps-4 text-sm shadow-2xl backdrop-blur-xl">
             <span className="me-1 whitespace-nowrap text-zinc-300">{t('files.selected', { count: selected.length })}</span>
             {can('file.update') && (
               <Button size="sm" onClick={() => setDialog({ kind: 'moveMany' })}>
@@ -379,7 +379,7 @@ function RowMenu({ label, items }: { label: string; items: (MenuItem | false)[] 
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white max-md:size-11 ${open ? 'bg-white/[0.06] text-white' : ''}`}
+        className={`flex size-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-tint/[0.06] hover:text-fg max-md:size-11 ${open ? 'bg-tint/[0.06] text-fg' : ''}`}
       >
         <Glyph d={paths.more} className="size-5" />
       </button>
@@ -389,7 +389,7 @@ function RowMenu({ label, items }: { label: string; items: (MenuItem | false)[] 
             ref={menu}
             role="menu"
             style={{ top: pos?.top ?? -9999, right: pos?.right ?? 0 }}
-            className="fixed z-50 min-w-44 overflow-hidden rounded-xl border border-white/10 bg-ink-850 py-1 shadow-2xl"
+            className="fixed z-50 min-w-44 overflow-hidden rounded-xl border border-tint/10 bg-ink-850 py-1 shadow-2xl"
           >
             {list.map((i) => (
               <MenuButton key={i.label} danger={i.danger} onClick={() => (setOpen(false), i.onClick())}>
@@ -410,7 +410,7 @@ function MenuButton({ danger, onClick, children }: { danger?: boolean; onClick: 
       role="menuitem"
       onClick={onClick}
       className={`block w-full px-4 py-2 text-start text-sm transition-colors max-md:py-3 ${
-        danger ? 'text-rose-300 hover:bg-rose-500/15' : 'text-zinc-200 hover:bg-white/[0.06]'
+        danger ? 'text-rose-300 hover:bg-rose-500/15' : 'text-zinc-200 hover:bg-tint/[0.06]'
       }`}
     >
       {children}

@@ -1,6 +1,8 @@
 // Invisible reCAPTCHA, used when the panel has it enabled (it is on by
 // default in Pterodactyl).
 
+import type { Theme } from './theme'
+
 interface Grecaptcha {
   ready(cb: () => void): void
   render(el: HTMLElement, opts: { sitekey: string; size: 'invisible'; callback: (token: string) => void }): number
@@ -17,6 +19,7 @@ declare global {
 export interface SiteConfig {
   name: string
   logo_url: string
+  theme: Theme
   recaptcha: { enabled: boolean; site_key: string }
   sso: { id: string; name: string }[]
   features: {
@@ -36,7 +39,8 @@ export interface SiteConfig {
 
 let config: Promise<SiteConfig> | undefined
 
-export function siteConfig(): Promise<SiteConfig> {
+export function siteConfig(reload = false): Promise<SiteConfig> {
+  if (reload) config = undefined
   config ??= fetch('/api/phoenix/meta', { headers: { Accept: 'application/json' } }).then((r) => r.json())
   return config
 }

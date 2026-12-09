@@ -43,6 +43,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/splits"
 	"github.com/sylphiras/phoenix-panel/internal/sso"
 	"github.com/sylphiras/phoenix-panel/internal/stats"
+	"github.com/sylphiras/phoenix-panel/internal/theme"
 	"github.com/sylphiras/phoenix-panel/internal/users"
 	"github.com/sylphiras/phoenix-panel/internal/version"
 	"github.com/sylphiras/phoenix-panel/internal/webauth"
@@ -343,10 +344,10 @@ func (s *Server) routes() http.Handler {
 	})
 
 	if s.sessions == nil {
-		r.Handle("/*", webui.Handler())
+		r.Handle("/*", webui.Handler(s.themeHead))
 		return r
 	}
-	index := webui.Handler()
+	index := webui.Handler(s.themeHead)
 	if s.exts != nil {
 		r.Get("/extensions/{identifier}/*", s.exts.Assets)
 	}
@@ -436,6 +437,11 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, status)
 }
 
+// staticDefaults reads only the built-in defaults (no database).
+type staticDefaults struct{}
+
+func (staticDefaults) Get(_ context.Context, k string) string { return theme.Defaults[k] }
+
 func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 	type recaptcha struct {
 		Enabled bool   `json:"enabled"`
@@ -461,16 +467,17 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		Drive           bool `json:"drive"`
 	}
 	out := struct {
-		Name          string     `json:"name"`
-		LogoURL       string     `json:"logo_url"`
-		Version       string     `json:"version"`
-		DefaultLocale string     `json:"default_locale"`
-		Recaptcha     recaptcha  `json:"recaptcha"`
-		SSO           []provider `json:"sso"`
-		Features      features   `json:"features"`
+		Name          string      `json:"name"`
+		LogoURL       string      `json:"logo_url"`
+		Theme         theme.Theme `json:"theme"`
+		Version       string      `json:"version"`
+		DefaultLocale string      `json:"default_locale"`
+		Recaptcha     recaptcha   `json:"recaptcha"`
+		SSO           []provider  `json:"sso"`
+		Features      features    `json:"features"`
 		// Demo holds the public demo account's sign-in details, or null.
 		Demo *demoAccount `json:"demo"`
-	}{Name: s.cfg.AppName, Version: version.Version, DefaultLocale: s.cfg.Locale, SSO: []provider{}}
+	}{Name: s.cfg.AppName, Version: version.Version, DefaultLocale: s.cfg.Locale, SSO: []provider{}, Theme: theme.Load(r.Context(), staticDefaults{})}
 	if demo.Enabled() {
 		out.Demo = &demoAccount{Username: s.cfg.Demo.Username, Password: s.cfg.Demo.Password}
 	}
@@ -478,6 +485,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		out.Name = s.settings.Get(ctx, "app:name")
 		out.LogoURL = s.settings.Get(ctx, admin.KeyLogoURL)
+		out.Theme = theme.Load(ctx, s.settings)
 		out.DefaultLocale = s.settings.Get(ctx, "app:locale")
 		out.Recaptcha = recaptcha{s.settings.Bool(ctx, "recaptcha:enabled"), s.settings.Get(ctx, "recaptcha:website_key")}
 		out.Features = features{
@@ -498,6 +506,15 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// themeHead adds the panel's theme to every page so it paints with the
+// right colors before the app loads.
+func (s *Server) themeHead(r *http.Request) string {
+	if s.settings == nil {
+		return ""
+	}
+	return theme.Load(r.Context(), s.settings).Head()
 }
 
 func (s *Server) requestLogger(next http.Handler) http.Handler {

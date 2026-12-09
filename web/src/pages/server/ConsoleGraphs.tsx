@@ -97,7 +97,7 @@ export function ConsoleGraphs({ stats, server }: { stats: Stats | undefined; ser
     <div className="grid gap-3 md:grid-cols-3 md:gap-4">
       {graphs.map((g) => (
         <section key={g.title} className="glass min-w-0 rounded-xl">
-          <header className="flex items-baseline justify-between gap-2 border-b border-white/[0.05] px-4 py-2.5">
+          <header className="flex items-baseline justify-between gap-2 border-b border-tint/[0.05] px-4 py-2.5">
             <h2 className="text-xs font-medium tracking-wide text-zinc-400 uppercase">{g.title}</h2>
             <span className="truncate text-xs text-zinc-300 tabular-nums">{g.now}</span>
           </header>

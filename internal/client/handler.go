@@ -17,6 +17,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/auth"
 	"github.com/sylphiras/phoenix-panel/internal/backups"
+	"github.com/sylphiras/phoenix-panel/internal/collab"
 	"github.com/sylphiras/phoenix-panel/internal/config"
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
@@ -67,6 +68,9 @@ type Handler struct {
 
 	hashidsOnce sync.Once
 	hashidsEnc  *hashids.Hashids
+
+	collabOnce sync.Once
+	collabHub  *collab.Hub
 
 	emailLimiter  *api.Attempts
 	routeThrottle *api.RateLimiter
@@ -145,6 +149,7 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Route("/files", func(r chi.Router) {
 		r.Get("/list", h.w(h.listFiles))
 		r.Get("/contents", h.w(h.fileContents))
+		r.Get("/collab", h.w(h.fileCollab)) // Phoenix: live co-editing
 		r.Get("/download", h.w(h.downloadFile))
 		r.Put("/rename", h.w(h.renameFiles))
 		r.Post("/copy", h.w(h.copyFile))

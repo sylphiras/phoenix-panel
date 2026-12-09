@@ -117,15 +117,15 @@ export function ServerCard({ server }: { server: Server }) {
   return (
     <Link
       to={`/server/${server.identifier}`}
-      className="group relative flex flex-col gap-3 overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.03] py-3.5 ps-5 pe-4 transition hover:border-ember-500/40 hover:bg-white/[0.05] lg:flex-row lg:items-center lg:gap-6"
+      className="group relative flex flex-col gap-3 glass overflow-hidden rounded-xl py-3.5 ps-5 pe-4 transition hover:border-ember-500/40 hover:bg-tint/[0.05] lg:flex-row lg:items-center lg:gap-6"
     >
       <span className={`absolute inset-y-0 start-0 w-1 ${stripe[tone]}`} aria-hidden />
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] text-zinc-400 group-hover:text-ember-400">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-tint/[0.05] text-zinc-400 group-hover:text-ember-400">
           <Glyph d={glyphs.server} className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-white group-hover:text-ember-400">{server.name}</p>
+          <p className="truncate font-medium text-fg group-hover:text-ember-400">{server.name}</p>
           {server.description && <p className="truncate text-sm text-zinc-400">{server.description}</p>}
         </div>
         <span className="shrink-0 lg:hidden">{badge}</span>
@@ -137,7 +137,7 @@ export function ServerCard({ server }: { server: Server }) {
       {blocked ? (
         <div className="lg:w-[22rem] lg:shrink-0">{badge}</div>
       ) : (
-        <div className="grid grid-cols-3 gap-3 border-t border-white/[0.05] pt-3 lg:w-[22rem] lg:shrink-0 lg:border-0 lg:pt-0">{usage}</div>
+        <div className="grid grid-cols-3 gap-3 border-t border-tint/[0.05] pt-3 lg:w-[22rem] lg:shrink-0 lg:border-0 lg:pt-0">{usage}</div>
       )}
       <Slot name="dashboard.serverCard" server={server} />
     </Link>

@@ -67,7 +67,7 @@ function MountDrive() {
     <div className="space-y-6 text-sm">
       <p className="text-zinc-400">{t('intro')}</p>
 
-      <dl className="grid gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 sm:grid-cols-[auto_1fr] sm:gap-x-6">
+      <dl className="grid gap-3 rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-4 sm:grid-cols-[auto_1fr] sm:gap-x-6">
         <dt className="text-zinc-500">{t('address')}</dt>
         <dd className="min-w-0 break-all [&>button]:text-start">
           <Copyable value={d.address} />
@@ -83,7 +83,7 @@ function MountDrive() {
       <Passwords info={d} created={created} onCreated={setCreated} reload={q.reload} />
 
       <section className="space-y-3">
-        <div className="flex flex-wrap gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-1 sm:inline-flex" role="tablist">
+        <div className="flex flex-wrap gap-1 rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-1 sm:inline-flex" role="tablist">
           {(['windows', 'mac', 'linux'] as const).map((o) => (
             <button
               key={o}
@@ -91,7 +91,7 @@ function MountDrive() {
               role="tab"
               aria-selected={os === o}
               onClick={() => setOS(o)}
-              className={`rounded-lg px-3 py-1.5 transition-colors max-sm:flex-1 ${os === o ? 'bg-white/[0.08] text-white' : 'text-zinc-400 hover:text-zinc-200'}`}
+              className={`rounded-lg px-3 py-1.5 transition-colors max-sm:flex-1 ${os === o ? 'bg-tint/[0.08] text-fg' : 'text-zinc-400 hover:text-zinc-200'}`}
             >
               {t(`os.${o}`)}
             </button>
@@ -133,7 +133,7 @@ function MountDrive() {
             />
             <div className="space-y-2">
               <p className="text-zinc-400">{t('linux.terminal')}</p>
-              <pre className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black/30 p-3 font-mono text-xs text-zinc-200">
+              <pre className="overflow-x-auto rounded-xl border border-tint/[0.06] bg-ink-950 p-3 font-mono text-xs text-zinc-200">
                 {`sudo apt install davfs2\nsudo mkdir -p /mnt/server\nsudo mount -t davfs ${d.address} /mnt/server`}
               </pre>
             </div>
@@ -147,7 +147,7 @@ function MountDrive() {
 
 function Code({ value }: { value: string }) {
   return (
-    <span className="inline-block rounded bg-black/30 px-1.5 py-0.5 break-all [&>button]:text-start">
+    <span className="inline-block rounded bg-ink-950 px-1.5 py-0.5 break-all [&>button]:text-start">
       <Copyable value={value} />
     </span>
   )
@@ -197,18 +197,18 @@ function Passwords({
 
   return (
     <section className="space-y-3">
-      <h3 className="font-medium text-white">{t('passwords')}</h3>
+      <h3 className="font-medium text-fg">{t('passwords')}</h3>
       {created?.password && (
         <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4">
           <p className="text-emerald-200">{t('created', { name: created.name })}</p>
-          <div className="rounded-lg bg-black/30 px-3 py-2 break-all [&>button]:text-start [&>button]:text-sm">
+          <div className="rounded-lg bg-ink-950 px-3 py-2 break-all [&>button]:text-start [&>button]:text-sm">
             <Copyable value={created.password} />
           </div>
           <p className="text-xs text-zinc-400">{t('createdHint')}</p>
         </div>
       )}
       {info.passwords.length > 0 && (
-        <ul className="divide-y divide-white/[0.04] rounded-xl border border-white/[0.06]">
+        <ul className="divide-y divide-tint/[0.04] rounded-xl border border-tint/[0.06]">
           {info.passwords.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
               <div className="min-w-0 flex-1">

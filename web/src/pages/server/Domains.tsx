@@ -58,7 +58,7 @@ export function Domains() {
         <div className="space-y-4">
           <p className="text-sm text-zinc-400">{t('server.hint')}</p>
           {d.zones.length === 0 && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-sm text-zinc-300">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-tint/10 bg-tint/[0.02] p-3 text-sm text-zinc-300">
               {t('server.noZones')}
               {d.settings.user_domains && (
                 <Link to="/account/domains">
@@ -183,9 +183,9 @@ function KindChoice({ value, onChange }: { value: 'game' | 'website'; onChange: 
       type="button"
       onClick={() => onChange(id)}
       aria-pressed={value === id}
-      className={`rounded-xl border p-3 text-start transition ${value === id ? 'border-ember-500 bg-ember-500/10' : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05]'}`}
+      className={`rounded-xl border p-3 text-start transition ${value === id ? 'border-ember-500 bg-ember-500/10' : 'border-tint/10 bg-tint/[0.02] hover:bg-tint/[0.05]'}`}
     >
-      <div className="text-sm font-medium text-white">{t(`kinds.${id}`)}</div>
+      <div className="text-sm font-medium text-fg">{t(`kinds.${id}`)}</div>
       <div className="mt-1 text-xs text-zinc-400">{body}</div>
     </button>
   )

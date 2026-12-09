@@ -147,6 +147,25 @@ failed after `BACKUP_PRUNE_AGE` minutes, deleting activity older than
 `APP_ACTIVITY_PRUNE_DAYS` days) runs inside Phoenix, so no cron job or queue
 worker is needed.
 
+## Live co-editing
+
+Several people can edit the same file at once in the file editor and see
+each other's cursors and names, like Google Docs. Everyone who opens a file
+joins its live session automatically; the bar above the editor shows who is
+there, and **Save content** writes the shared text to the server as before
+and tells the others it was saved. Undo only takes back your own changes.
+Subusers without permission to change files follow along read-only.
+
+The browsers sync the file over a websocket to the panel
+(`/api/client/servers/{server}/files/collab`), so a reverse proxy in front
+of Phoenix must pass websocket upgrades on (the installer's nginx
+configuration does; Caddy does by default; IIS needs the WebSocket Protocol
+feature). Without them the editor still works, one person at a time.
+Unsaved changes live in the panel's memory and are kept for a minute after
+the last person leaves the file.
+
+![Live co-editing](docs/screenshots/co-editing.png)
+
 ## Domains
 
 Users connect domains they own under **Account → Domains**, in one of two

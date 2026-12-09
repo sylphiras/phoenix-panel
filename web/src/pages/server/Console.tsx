@@ -366,7 +366,7 @@ export function Console() {
       </div>
       {c.error && <p className="text-xs text-rose-400">{c.error}</p>}
       <div className="grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.06] bg-ink-950">
+        <div className="theme-scope dark flex min-w-0 flex-col overflow-hidden rounded-xl border border-tint/[0.06] bg-ink-950 text-zinc-200">
           <div className="relative">
             <div
               ref={out}
@@ -401,7 +401,7 @@ export function Console() {
                 type="button"
                 onClick={toBottom}
                 aria-label={t('console.scrollBottom')}
-                className="absolute end-3 bottom-3 flex size-9 items-center justify-center rounded-full border border-white/10 bg-ink-850/95 text-zinc-300 shadow-lg hover:text-white"
+                className="absolute end-3 bottom-3 flex size-9 items-center justify-center rounded-full border border-tint/10 bg-ink-850/95 text-zinc-300 shadow-lg hover:text-fg"
               >
                 <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M12 5v14m0 0l-6-6m6 6l6-6" />
@@ -410,7 +410,7 @@ export function Console() {
             )}
           </div>
           {can('control.console') && (
-            <form ref={form} onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] bg-white/[0.02] px-3 py-1.5 sm:px-4">
+            <form ref={form} onSubmit={submit} className="flex items-center gap-2 border-t border-tint/[0.06] bg-tint/[0.02] px-3 py-1.5 sm:px-4">
               <span className="font-mono text-ember-500">&gt;</span>
               <input
                 value={command}
@@ -492,7 +492,7 @@ const icons = {
 
 /** The stat block icon colour: red near the limit, amber when high, grey offline. */
 function tint(fill: number | undefined, off: boolean) {
-  if (off) return 'bg-white/[0.04] text-zinc-500'
+  if (off) return 'bg-tint/[0.04] text-zinc-500'
   if (fill === undefined) return 'bg-ember-500/15 text-ember-400'
   if (fill >= 90) return 'bg-rose-500/20 text-rose-300'
   if (fill >= 70) return 'bg-amber-400/15 text-amber-300'

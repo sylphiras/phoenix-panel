@@ -57,7 +57,7 @@ export function Breadcrumbs({ dir, file, filesBase, onOpen }: { dir: string; fil
           <span>/</span>
         </Fragment>
       ))}
-      {file && <span className="break-all text-white">{file}</span>}
+      {file && <span className="break-all text-fg">{file}</span>}
     </nav>
   )
 }
