@@ -38,7 +38,10 @@
     "start": "Start",
     "restart": "Restart",
     "stop": "Stop",
-    "kill": "Kill"
+    "kill": "Kill",
+    "killTitle": "Forcibly stop process",
+    "killBody": "Forcibly stopping a server can lead to data corruption. Only do this if the server is not responding to a normal stop.",
+    "killConfirm": "Kill server"
   },
   "console": {
     "connecting": "Connecting…",
@@ -56,7 +59,8 @@
     "outbound": "Network (Outbound)",
     "offline": "Offline",
     "graphMemory": "Memory",
-    "graphNetwork": "Network"
+    "graphNetwork": "Network",
+    "scrollBottom": "Scroll to the bottom"
   },
   "files": {
     "newFolder": "Create directory",
