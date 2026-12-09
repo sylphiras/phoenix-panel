@@ -8,8 +8,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button, Empty, ErrorText, Field, Input, Loading, Modal } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { bytes, relative } from '../../lib/format'
+import { useSite } from '../../lib/site'
 import { useServer } from './context'
 import { Breadcrumbs, join, type FileObject } from './fileShared'
+import { MountDriveButton } from './MountDrive'
 
 const archive = /\.(zip|tar|tar\.gz|tgz|gz|rar|7z|tar\.bz2|tbz2|tar\.xz|txz)$/i
 
@@ -57,6 +59,8 @@ export function Files() {
   const action = useAction()
   const upload = useRef<HTMLInputElement>(null)
   const filesBase = `/server/${server.identifier}/files`
+  const site = useSite()
+  const canMount = !!site?.features.drive && can('file.sftp')
 
   const files = (q.data?.data.map((d) => d.attributes) ?? []).sort((a, b) =>
     a.is_file === b.is_file ? a.name.localeCompare(b.name) : a.is_file ? 1 : -1,
@@ -132,8 +136,14 @@ export function Files() {
           />
           <Breadcrumbs dir={dir} filesBase={filesBase} onOpen={open} />
         </div>
+        {canMount && !can('file.create') && <MountDriveButton />}
         {can('file.create') && (
           <div className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-3 [&>button]:whitespace-nowrap">
+            {canMount && (
+              <div className="max-sm:col-span-3">
+                <MountDriveButton />
+              </div>
+            )}
             <Button size="sm" onClick={() => setDialog({ kind: 'folder' })}>
               <span className="sm:hidden">{t('files.newFolderShort')}</span>
               <span className="max-sm:hidden">{t('files.newFolder')}</span>

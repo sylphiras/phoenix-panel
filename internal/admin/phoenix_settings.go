@@ -7,6 +7,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/alerts"
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/domains"
+	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
@@ -57,6 +58,7 @@ func phoenixRules() api.Rules {
 		{Field: domains.KeyMaxPerServer, Rules: "sometimes|required|integer|between:0,100"},
 		{Field: domains.KeyMaxPerUser, Rules: "sometimes|required|integer|between:0,100"},
 		{Field: domains.KeyPanelAddress, Rules: "sometimes|nullable|string|max:191"},
+		{Field: drive.KeyEnabled, Rules: boolRule()},
 	}
 	for _, p := range sso.Providers {
 		rules = append(rules,
@@ -103,6 +105,7 @@ func phoenixAttributes() map[string]string {
 		domains.KeyMaxPerServer:  "Domains per server",
 		domains.KeyMaxPerUser:    "Domains per user",
 		domains.KeyPanelAddress:  "Panel address for websites",
+		drive.KeyEnabled:         "Mount as drive",
 	}
 	for _, p := range sso.Providers {
 		a[sso.Key(p.ID, "enabled")] = p.Name + " sign-in"
