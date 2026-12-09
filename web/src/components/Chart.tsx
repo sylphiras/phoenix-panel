@@ -52,6 +52,8 @@ function timeLabel(t: number, span: number): string {
   const d = new Date(t)
   const lng = i18n.resolvedLanguage
   if (span > 2 * 86400000) return d.toLocaleDateString(lng, { month: 'short', day: 'numeric' })
+  // Short live windows (the console graphs) need seconds to tell ticks apart.
+  if (span < 10 * 60000) return d.toLocaleTimeString(lng, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   return d.toLocaleTimeString(lng, { hour: '2-digit', minute: '2-digit' })
 }
 

@@ -17,7 +17,8 @@
   "stats": {
     "cpu": "CPU",
     "memory": "Memory",
-    "disk": "Disk"
+    "disk": "Disk",
+    "of": "of {{limit}}"
   },
   "tabs": {
     "console": "Console",
@@ -49,10 +50,16 @@
     "uptime": "Uptime",
     "network": "Network",
     "resources": "Resources",
-    "send": "Send"
+    "send": "Send",
+    "cpuLoad": "CPU Load",
+    "inbound": "Network (Inbound)",
+    "outbound": "Network (Outbound)",
+    "offline": "Offline",
+    "graphMemory": "Memory",
+    "graphNetwork": "Network"
   },
   "files": {
-    "newFolder": "New folder",
+    "newFolder": "Create directory",
     "newFile": "New file",
     "upload": "Upload",
     "uploadFailed": "The upload failed.",
@@ -69,7 +76,30 @@
     "modified": "Modified",
     "download": "Download",
     "unarchive": "Unarchive",
-    "rename": "Rename"
+    "rename": "Rename",
+    "editor": {
+      "save": "Save content",
+      "create": "Create file",
+      "createTitle": "Create file",
+      "fileName": "File name",
+      "language": "Language",
+      "saved": "Saved",
+      "unsaved": "Unsaved changes"
+    },
+    "actions": "Actions",
+    "move": "Move",
+    "moveTitle": "Move file",
+    "moveHint": "Enter the new location, relative to the current folder. Use ../ to move up a folder.",
+    "copy": "Copy",
+    "permissions": "Permissions",
+    "permissionsTitle": "File permissions",
+    "mode": "Mode",
+    "modeHint": "Octal mode, such as 644 for files or 755 for folders.",
+    "deleteOne": "Delete {{name}}? This cannot be undone.",
+    "folderName": "Folder name",
+    "uploading": "Uploading…",
+    "selectAll": "Select all",
+    "newFolderShort": "New folder"
   },
   "databases": {
     "title": "Databases ({{count}} of {{limit}})",
@@ -157,7 +187,8 @@
     "reinstall": "Reinstall server",
     "reinstallBody": "Reinstalling stops the server and runs the install script again. Some files may be deleted or changed.",
     "reinstallTitle": "Reinstall this server?",
-    "reinstallConfirm": "The server will be stopped and the install script run again. Back up anything you need first."
+    "reinstallConfirm": "The server will be stopped and the install script run again. Back up anything you need first.",
+    "launchSftp": "Launch SFTP"
   },
   "schedules": {
     "title": "Schedules",

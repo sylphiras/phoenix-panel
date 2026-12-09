@@ -86,6 +86,7 @@ export function ServerLayout() {
           {server.is_transferring && <Badge tone="amber">{t('status.transferring')}</Badge>}
           {server.is_node_under_maintenance && <Badge tone="amber">{t('status.maintenance')}</Badge>}
           <Slot name="server.header" {...slotProps} />
+          {server.description && <p className="line-clamp-2 basis-full text-sm text-zinc-400 max-sm:-mt-1 max-sm:ps-10">{server.description}</p>}
         </div>
         <Slot name="server.tabs.before" {...slotProps} />
         <Tabs items={tabs.filter((x) => x.show).map((x) => ({ ...x, to: x.to ? `/server/${id}/${x.to}` : `/server/${id}` }))} />

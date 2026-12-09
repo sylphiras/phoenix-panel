@@ -43,6 +43,8 @@ const Backups = lazy(() => import('./pages/server/Backups').then((m) => ({ defau
 const Console = lazy(() => import('./pages/server/Console').then((m) => ({ default: m.Console })))
 const Domains = lazy(() => import('./pages/server/Domains').then((m) => ({ default: m.Domains })))
 const Databases = lazy(() => import('./pages/server/Databases').then((m) => ({ default: m.Databases })))
+const FileEdit = lazy(() => import('./pages/server/FileEdit').then((m) => ({ default: m.FileEdit })))
+const FileNew = lazy(() => import('./pages/server/FileEdit').then((m) => ({ default: m.FileNew })))
 const Files = lazy(() => import('./pages/server/Files').then((m) => ({ default: m.Files })))
 const Network = lazy(() => import('./pages/server/Network').then((m) => ({ default: m.Network })))
 const Schedules = lazy(() => import('./pages/server/Schedules').then((m) => ({ default: m.Schedules })))
@@ -69,6 +71,8 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <Console /> },
           { path: 'files', element: <Files /> },
+          { path: 'files/edit', element: <FileEdit /> },
+          { path: 'files/new', element: <FileNew /> },
           { path: 'databases', element: <Databases /> },
           { path: 'schedules', element: <Schedules /> },
           { path: 'schedules/:scheduleId', element: <ScheduleView /> },
