@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router'
 import { Button, Card, ConfirmButton, Empty, ErrorText, Field, Input, Loading, Modal, Table, Td, Textarea } from '../../components/ui'
 import { api, qs, useAction, useQuery, type Item, type List } from '../../lib/api'
 import { bytes, relative } from '../../lib/format'
-import { requestRaw } from '../../lib/http'
+import { requestRaw, upload as postForm } from '../../lib/http'
 import { useServer } from './context'
 
 interface FileObject {
@@ -67,9 +67,16 @@ export function Files() {
   const uploadFiles = (list: FileList | null) =>
     list &&
     action.run(async () => {
-      const r = await api.get<Item<{ url: string }>>(`${base}/files/upload`)
+      const r = await api.get<Item<{ url: string; scan?: boolean }>>(`${base}/files/upload`)
       const form = new FormData()
       for (const f of Array.from(list)) form.append('files', f)
+      // Phoenix: with malware scanning on, the panel scans the files and
+      // forwards clean ones to the node; its errors name what was found.
+      if (r.attributes.scan) {
+        await postForm(`${base}/files/upload${qs({ directory: dir })}`, form)
+        await refresh()
+        return
+      }
       const res = await fetch(`${r.attributes.url}&directory=${encodeURIComponent(dir)}`, { method: 'POST', body: form })
       if (!res.ok) throw new Error(t('files.uploadFailed'))
       await refresh()
