@@ -5,6 +5,8 @@ import { bracketMatching, foldGutter, foldKeymap, HighlightStyle, indentOnInput,
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState } from '@codemirror/state'
 import {
+  type PluginValue,
+  ViewPlugin,
   crosshairCursor,
   drawSelection,
   dropCursor,
@@ -18,6 +20,9 @@ import {
 } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { useEffect, useRef } from 'react'
+import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
+import type { Awareness } from 'y-protocols/awareness'
+import type * as Y from 'yjs'
 import { languages } from './languages'
 
 const theme = EditorView.theme(
@@ -46,6 +51,21 @@ const theme = EditorView.theme(
     '.cm-button': { backgroundImage: 'none', backgroundColor: 'rgb(255 255 255 / 0.06)', border: '1px solid rgb(255 255 255 / 0.1)', borderRadius: '6px', color: '#e4e4e7' },
     '.cm-tooltip': { backgroundColor: 'var(--color-ink-850)', border: '1px solid rgb(255 255 255 / 0.1)', borderRadius: '8px' },
     '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'rgb(249 115 22 / 0.25)', color: '#fff' },
+    // Other people's cursors (live co-editing): always show their names.
+    // Names show while that person is moving or typing, and on hover, so
+    // they do not keep covering the line above.
+    '.cm-ySelectionCaret > .cm-ySelectionInfo': {
+      transitionDelay: '0s',
+      top: '-1.35em',
+      padding: '1px 5px',
+      borderRadius: '4px 4px 4px 0',
+      fontFamily: 'var(--font-sans, system-ui)',
+      fontSize: '11px',
+      fontWeight: '600',
+      color: '#09090b',
+    },
+    '.cm-ySelectionCaret.cm-yActive > .cm-ySelectionInfo, .cm-ySelectionCaret:hover > .cm-ySelectionInfo': { opacity: 1 },
+    '.cm-ySelectionCaret': { borderLeftWidth: '2px', marginLeft: '-1px' },
   },
   { dark: true },
 )
@@ -67,17 +87,59 @@ const highlight = HighlightStyle.define([
   { tag: t.invalid, color: '#f43f5e' },
 ])
 
+/** A shared document for live co-editing (see lib/collab). */
+export interface CodeEditorCollab {
+  text: Y.Text
+  awareness: Awareness
+  undoManager: Y.UndoManager
+}
+
+// activeNames marks the carets of people who moved or typed in the last few
+// seconds (cm-yActive), so their name label shows. Carets are told apart by
+// colour, which the panel keeps unique within a file.
+function activeNames(awareness: Awareness) {
+  return ViewPlugin.define((view): PluginValue => {
+    const recent = new Map<string, number>()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const paint = () => {
+      const now = Date.now()
+      for (const [c, t] of recent) if (now - t > 3000) recent.delete(c)
+      view.dom.querySelectorAll<HTMLElement>('.cm-ySelectionCaret').forEach((el) => {
+        const style = el.getAttribute('style') ?? ''
+        el.classList.toggle('cm-yActive', [...recent.keys()].some((c) => style.includes(c)))
+      })
+      clearTimeout(timer)
+      if (recent.size) timer = setTimeout(paint, 500)
+    }
+    const onChange = ({ added, updated }: { added: number[]; updated: number[] }) => {
+      for (const id of [...added, ...updated]) {
+        if (id === awareness.clientID) continue
+        const color = (awareness.getStates().get(id) as { user?: { color?: string } } | undefined)?.user?.color
+        if (color) recent.set(color, Date.now())
+      }
+      // After y-codemirror has redrawn the carets.
+      requestAnimationFrame(paint)
+    }
+    awareness.on('change', onChange)
+    return {
+      update: () => recent.size > 0 && requestAnimationFrame(paint),
+      destroy: () => (awareness.off('change', onChange), clearTimeout(timer)),
+    }
+  })
+}
+
 export interface CodeEditorProps {
-  initial: string
+  collab?: CodeEditorCollab
+  initial?: string
   language: string
   readOnly?: boolean
-  onChange: (value: string) => void
+  onChange?: (value: string) => void
   onSave?: () => void
   className?: string
   label?: string
 }
 
-export function CodeEditor({ initial, language, readOnly, onChange, onSave, className, label }: CodeEditorProps) {
+export function CodeEditor({ collab, initial, language, readOnly, onChange, onSave, className, label }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const lang = useRef(new Compartment())
@@ -93,12 +155,13 @@ export function CodeEditor({ initial, language, readOnly, onChange, onSave, clas
     const v = new EditorView({
       parent: host.current,
       state: EditorState.create({
-        doc: initial,
+        doc: collab ? collab.text.toString() : initial,
         extensions: [
           lineNumbers(),
           highlightActiveLineGutter(),
           highlightSpecialChars(),
-          history(),
+          // With live co-editing, undo only takes back your own changes.
+          collab ? [yCollab(collab.text, collab.awareness, { undoManager: collab.undoManager }), activeNames(collab.awareness)] : history(),
           foldGutter(),
           drawSelection(),
           dropCursor(),
@@ -118,7 +181,7 @@ export function CodeEditor({ initial, language, readOnly, onChange, onSave, clas
             ...closeBracketsKeymap,
             ...defaultKeymap,
             ...searchKeymap,
-            ...historyKeymap,
+            ...(collab ? yUndoManagerKeymap : historyKeymap),
             ...foldKeymap,
             ...completionKeymap,
             indentWithTab,
@@ -127,7 +190,7 @@ export function CodeEditor({ initial, language, readOnly, onChange, onSave, clas
           lang.current.of([]),
           ro.current.of(EditorState.readOnly.of(!!readOnly)),
           EditorView.contentAttributes.of({ 'aria-label': label ?? 'Code editor', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),
-          EditorView.updateListener.of((u) => u.docChanged && cb.current.onChange(u.state.doc.toString())),
+          EditorView.updateListener.of((u) => u.docChanged && cb.current.onChange?.(u.state.doc.toString())),
         ],
       }),
     })
