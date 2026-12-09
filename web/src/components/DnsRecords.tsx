@@ -14,7 +14,7 @@ export function RecordsToAdd({ records, domain }: { records: DnsRecord[]; domain
   const value = (r: DnsRecord) =>
     r.type === 'SRV' ? t('records.srvValue', { priority: r.priority ?? 0, weight: r.weight ?? 0, port: r.port ?? 0, target: r.content }) : r.content
   return (
-    <div className="overflow-x-auto rounded-xl border border-white/10 bg-ink-900/60">
+    <div className="overflow-x-auto rounded-xl border border-tint/10 bg-ink-900/60">
       <table className="w-full text-start text-xs">
         <thead className="text-zinc-500">
           <tr>
@@ -25,7 +25,7 @@ export function RecordsToAdd({ records, domain }: { records: DnsRecord[]; domain
         </thead>
         <tbody>
           {records.map((r) => (
-            <tr key={`${r.type}${r.name}`} className="border-t border-white/5 align-top">
+            <tr key={`${r.type}${r.name}`} className="border-t border-tint/5 align-top">
               <td className="px-3 py-2">
                 <Badge tone="ember">{r.type}</Badge>
               </td>

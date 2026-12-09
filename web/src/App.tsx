@@ -8,6 +8,7 @@ import { Login } from './pages/Login'
 import { NotFound } from './pages/NotFound'
 import { ResetPassword } from './pages/ResetPassword'
 import { ExtensionPage } from './extensions/Slot'
+import { useThemeSync } from './lib/theme'
 
 // Areas load on demand so the first page stays small.
 const AccountActivity = lazy(() => import('./pages/account/Account').then((m) => ({ default: m.AccountActivity })))
@@ -134,6 +135,7 @@ const router = createBrowserRouter([
 ])
 
 export default function App() {
+  useThemeSync()
   return (
     <Suspense fallback={<Loading />}>
       <RouterProvider router={router} />

@@ -96,7 +96,7 @@ export function FileEdit({ isNew = false }: { isNew?: boolean }) {
       ) : content === undefined ? (
         <Loading />
       ) : (
-        <div className="h-[calc(100dvh-19rem-env(safe-area-inset-bottom))] min-h-80 overflow-hidden rounded-xl border border-white/[0.06] bg-ink-950 md:h-[calc(100dvh-17rem)]">
+        <div className="h-[calc(100dvh-19rem-env(safe-area-inset-bottom))] theme-scope dark min-h-80 overflow-hidden rounded-xl border border-tint/[0.06] bg-ink-950 text-zinc-200 md:h-[calc(100dvh-17rem)]">
           <CodeEditor
             key={key}
             className="h-full"

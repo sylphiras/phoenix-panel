@@ -114,7 +114,7 @@ function ZoneCard({ zone: z, links, onChanged, onEdit }: { zone: DnsZone; links:
     >
       {!z.verified && z.verify_record ? (
         <div className="space-y-3">
-          <h3 className="text-sm font-medium text-white">{t('account.verifyTitle', { domain: z.domain })}</h3>
+          <h3 className="text-sm font-medium text-fg">{t('account.verifyTitle', { domain: z.domain })}</h3>
           <p className="text-sm text-zinc-400">{t('account.verifyBody')}</p>
           <RecordsToAdd records={[z.verify_record]} domain={z.domain} />
           {checked && <ErrorText>{a.error}</ErrorText>}
@@ -151,9 +151,9 @@ function ProviderChoice({ value, onChange }: { value: string; onChange: (v: 'man
       type="button"
       onClick={() => onChange(id)}
       aria-pressed={value === id}
-      className={`rounded-xl border p-3 text-start transition ${value === id ? 'border-ember-500 bg-ember-500/10' : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05]'}`}
+      className={`rounded-xl border p-3 text-start transition ${value === id ? 'border-ember-500 bg-ember-500/10' : 'border-tint/10 bg-tint/[0.02] hover:bg-tint/[0.05]'}`}
     >
-      <div className="text-sm font-medium text-white">{title}</div>
+      <div className="text-sm font-medium text-fg">{title}</div>
       <div className="mt-1 text-xs text-zinc-400">{body}</div>
     </button>
   )

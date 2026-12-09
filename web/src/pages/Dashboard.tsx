@@ -24,7 +24,7 @@ export function Dashboard() {
     <div className="mx-auto max-w-6xl">
       {/* A compact toolbar instead of a big greeting, as in Pterodactyl. */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 md:mb-6">
-        <h1 className="text-lg font-semibold text-white md:text-xl" title={user ? t('greetingName', { name: user.first_name || user.username }) : undefined}>
+        <h1 className="text-lg font-semibold text-fg md:text-xl" title={user ? t('greetingName', { name: user.first_name || user.username }) : undefined}>
           {all ? t('titleAll') : t('title')}
         </h1>
         <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">

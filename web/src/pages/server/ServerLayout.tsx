@@ -80,7 +80,7 @@ export function ServerLayout() {
             <span className="max-sm:hidden">{t('servers')}</span>
           </Link>
           <span className="text-zinc-600 max-sm:hidden">/</span>
-          <h1 className="min-w-0 truncate text-lg font-semibold text-white md:text-xl">{server.name}</h1>
+          <h1 className="min-w-0 truncate text-lg font-semibold text-fg md:text-xl">{server.name}</h1>
           {server.is_suspended && <Badge tone="red">{t('status.suspended')}</Badge>}
           {server.is_installing && <Badge tone="amber">{t('status.installing')}</Badge>}
           {server.is_transferring && <Badge tone="amber">{t('status.transferring')}</Badge>}
