@@ -8,7 +8,7 @@ import { useSite } from '../../lib/site'
 import { useServer } from './context'
 import { Slot } from '../../extensions/Slot'
 
-interface Stats {
+export interface Stats {
   memory_bytes: number
   memory_limit_bytes: number
   cpu_absolute: number
@@ -22,7 +22,7 @@ const ansi = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g // eslint-disable-line
 const maxLines = 500
 
 /** Connects to Wings' websocket for console output, stats and power state. */
-function useConsole(base: string, enabled: boolean) {
+export function useConsole(base: string, enabled: boolean) {
   // Daemon messages are prefixed with the panel name.
   const site = useSite()
   const label = useRef('Phoenix')

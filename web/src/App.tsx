@@ -32,6 +32,8 @@ const AdminSettings = lazy(() => import('./pages/admin/Settings').then((m) => ({
 const AdminExtensions = lazy(() => import('./pages/admin/Extensions').then((m) => ({ default: m.AdminExtensions })))
 const AdminExtensionView = lazy(() => import('./pages/admin/Extensions').then((m) => ({ default: m.AdminExtensionView })))
 const AdminUsers = lazy(() => import('./pages/admin/Users').then((m) => ({ default: m.AdminUsers })))
+const Alerts = lazy(() => import('./pages/server/Alerts').then((m) => ({ default: m.Alerts })))
+const Graphs = lazy(() => import('./pages/server/Graphs').then((m) => ({ default: m.Graphs })))
 const Activity = lazy(() => import('./pages/server/Activity').then((m) => ({ default: m.Activity })))
 const Backups = lazy(() => import('./pages/server/Backups').then((m) => ({ default: m.Backups })))
 const Console = lazy(() => import('./pages/server/Console').then((m) => ({ default: m.Console })))
@@ -71,6 +73,8 @@ const router = createBrowserRouter([
           { path: 'startup', element: <Startup /> },
           { path: 'settings', element: <Settings /> },
           { path: 'split', element: <Split /> },
+          { path: 'graphs', element: <Graphs /> },
+          { path: 'alerts', element: <Alerts /> },
           { path: 'version', element: <Version /> },
           { path: 'activity', element: <Activity /> },
           { path: 'ext/:ext/*', element: <ExtensionPage area="server" /> },
