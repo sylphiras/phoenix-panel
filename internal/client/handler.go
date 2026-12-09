@@ -22,6 +22,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/crypto/laravel"
 	"github.com/sylphiras/phoenix-panel/internal/databases"
 	"github.com/sylphiras/phoenix-panel/internal/domains"
+	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/hashids"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/models"
@@ -62,6 +63,8 @@ type Handler struct {
 	Domains *domains.Service
 	// Versions switches Minecraft versions (Phoenix).
 	Versions *mcversions.Service
+	// Drive mounts servers as a network drive (nil disables the routes).
+	Drive *drive.Service
 
 	hashidsOnce sync.Once
 	hashidsEnc  *hashids.Hashids
@@ -202,6 +205,8 @@ func (h *Handler) serverRoutes(r chi.Router) {
 	r.Route("/versions", h.versionRoutes)
 	// Phoenix: domain manager.
 	h.domainRoutes(r)
+	// Phoenix: mount as drive.
+	h.driveRoutes(r)
 
 	r.Route("/databases", func(r chi.Router) {
 		r.Get("/", h.w(h.listDatabases))

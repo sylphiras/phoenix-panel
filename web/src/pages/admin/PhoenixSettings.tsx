@@ -19,7 +19,7 @@ interface Response {
   }
 }
 
-type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'monitoring'
+type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'monitoring'
 
 const consoles: Record<string, string> = {
   discord: 'https://discord.com/developers/applications',
@@ -47,6 +47,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
     splitting: ['phoenix:split:'],
     nodes: ['phoenix:node_health:'],
     versions: ['phoenix:versions:'],
+    drive: ['phoenix:drive:'],
     monitoring: ['phoenix:stats:', 'phoenix:alerts:'],
   }[section]
 
@@ -204,6 +205,18 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
           <Field label={t('settings.versions.catalog')} hint={t('settings.versions.catalogHint')}>
             <Input value={f['phoenix:versions:catalog_url'] ?? ''} onChange={set('phoenix:versions:catalog_url')} placeholder="https://versions.mcjars.app" />
           </Field>
+          {footer}
+        </div>
+      </Card>
+    )
+  }
+  if (section === 'drive') {
+    body = (
+      <Card title={t('settings.drive.title')}>
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">{t('settings.drive.hint')}</p>
+          {toggle('phoenix:drive:enabled', t('settings.drive.enabled'))}
+          <p className="text-xs text-zinc-500">{t('settings.drive.note')}</p>
           {footer}
         </div>
       </Card>

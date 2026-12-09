@@ -31,6 +31,7 @@ export interface SiteConfig {
     version_switcher?: boolean
     domains?: boolean
     user_domains?: boolean
+    drive?: boolean
   }
   /** The public demo account, when the panel runs as the public demo. */
   demo?: { username: string; password: string } | null

@@ -7,6 +7,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/alerts"
 	"github.com/sylphiras/phoenix-panel/internal/api"
 	"github.com/sylphiras/phoenix-panel/internal/domains"
+	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/mcversions"
 	"github.com/sylphiras/phoenix-panel/internal/nodehealth"
 	"github.com/sylphiras/phoenix-panel/internal/splits"
@@ -60,6 +61,7 @@ func phoenixRules() api.Rules {
 		{Field: domains.KeyMaxPerServer, Rules: "sometimes|required|integer|between:0,100"},
 		{Field: domains.KeyMaxPerUser, Rules: "sometimes|required|integer|between:0,100"},
 		{Field: domains.KeyPanelAddress, Rules: "sometimes|nullable|string|max:191"},
+		{Field: drive.KeyEnabled, Rules: boolRule()},
 	}
 	for _, k := range theme.ColorKeys {
 		rules = append(rules, api.FieldRules{Field: k, Rules: "sometimes|required|string|regex:/^#[0-9a-fA-F]{6}$/"})
@@ -109,6 +111,7 @@ func phoenixAttributes() map[string]string {
 		domains.KeyMaxPerServer:  "Domains per server",
 		domains.KeyMaxPerUser:    "Domains per user",
 		domains.KeyPanelAddress:  "Panel address for websites",
+		drive.KeyEnabled:         "Mount as drive",
 		theme.KeyFaviconURL:      "Favicon URL",
 		theme.KeyDefaultMode:     "Default theme",
 		theme.KeyAccent:          "Accent color",

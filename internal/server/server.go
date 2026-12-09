@@ -27,6 +27,7 @@ import (
 	"github.com/sylphiras/phoenix-panel/internal/databases"
 	"github.com/sylphiras/phoenix-panel/internal/demo"
 	"github.com/sylphiras/phoenix-panel/internal/domains"
+	"github.com/sylphiras/phoenix-panel/internal/drive"
 	"github.com/sylphiras/phoenix-panel/internal/extensions"
 	"github.com/sylphiras/phoenix-panel/internal/mail"
 	"github.com/sylphiras/phoenix-panel/internal/maintenance"
@@ -72,6 +73,7 @@ type Server struct {
 	alerts     *alerts.Service
 	versions   *mcversions.Service
 	domains    *domains.Service
+	drive      *drive.Service
 	sso        *sso.Handler
 	exts       *extensions.Handler
 }
@@ -126,6 +128,7 @@ func New(cfg *config.Config, db *sqlx.DB, log *slog.Logger) *Server {
 	s.versions = &mcversions.Service{DB: db, Wings: s.wings, Backups: s.backups, Settings: s.settings, Log: log,
 		Catalog: &mcversions.Catalog{BaseURL: func(ctx context.Context) string { return s.settings.Get(ctx, mcversions.KeyCatalogURL) }}}
 	s.domains = &domains.Service{DB: db, Enc: enc, Settings: s.settings, Log: log, AppURL: cfg.AppURL, HTTPS: cfg.TLS.ACME}
+	s.drive = &drive.Service{DB: db, Settings: s.settings, Wings: s.wings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.sso = &sso.Handler{DB: db, Enc: enc, Settings: s.settings, Activity: s.activity, Log: log, AppURL: cfg.AppURL}
 	s.schedules = &schedules.Runner{DB: db, Wings: s.wings, Log: log, Loc: loc, Backup: func(ctx context.Context, srv *models.Server, ignored []string) error {
 		_, err := s.backups.Initiate(ctx, srv, backups.Options{Ignored: ignored, Override: true})
@@ -212,7 +215,29 @@ func (s *Server) rateLimiter(limit int) *api.RateLimiter {
 //	/api/phoenix/*      Phoenix-only endpoints
 //	/*                  The web UI
 func (s *Server) Routes() http.Handler {
-	return s.Sites(s.routes())
+	return s.Sites(s.davRoutes(s.routes()))
+}
+
+// davRoutes serves the WebDAV drives at /dav/ ahead of the other routes,
+// without their sessions, CSRF checks and compression.
+func (s *Server) davRoutes(next http.Handler) http.Handler {
+	if s.drive == nil {
+		return next
+	}
+	dav := middleware.RequestID(middleware.RealIP(middleware.Recoverer(securityHeaders(s.drive))))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == drive.Prefix || strings.HasPrefix(r.URL.Path, drive.Prefix+"/") {
+			dav.ServeHTTP(w, r)
+			return
+		}
+		// Windows asks the site root whether it speaks WebDAV before it
+		// opens a drive. Browsers' CORS checks carry an Origin header.
+		if r.Method == http.MethodOptions && r.URL.Path == "/" && r.Header.Get("Origin") == "" && s.drive.Enabled(r.Context()) {
+			drive.WriteOptions(w)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Sites serves the websites users link to their servers (by host name)
@@ -291,7 +316,7 @@ func (s *Server) routes() http.Handler {
 		if s.auth != nil {
 			cl := &client.Handler{
 				DB: s.db, Enc: s.enc, Log: s.log, Activity: s.activity, Settings: s.settings, Sessions: s.sessions,
-				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
+				Cfg: s.cfg, Auth: s.auth, Wings: s.wings, Databases: s.databases, Notify: s.notify, Schedules: s.schedules, Backups: s.backups, Alerts: s.alerts, Versions: s.versions, Domains: s.domains, Drive: s.drive, Revoke: s.revokeUser, RateLimit: s.rateLimiter(s.cfg.ClientRateLimit).Middleware,
 			}
 			r.Route("/client", func(r chi.Router) {
 				r.Use(s.statefulSession)
@@ -439,6 +464,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		VersionSwitcher bool `json:"version_switcher"`
 		Domains         bool `json:"domains"`
 		UserDomains     bool `json:"user_domains"`
+		Drive           bool `json:"drive"`
 	}
 	out := struct {
 		Name          string      `json:"name"`
@@ -471,6 +497,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 			VersionSwitcher: s.settings.Bool(ctx, mcversions.KeyEnabled),
 			Domains:         s.settings.Bool(ctx, domains.KeyEnabled),
 			UserDomains:     s.settings.Bool(ctx, domains.KeyEnabled) && s.settings.Bool(ctx, domains.KeyUserDomains),
+			Drive:           s.settings.Bool(ctx, drive.KeyEnabled),
 		}
 		if s.sso != nil {
 			for _, p := range s.sso.Enabled(ctx) {
