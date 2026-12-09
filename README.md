@@ -147,6 +147,23 @@ failed after `BACKUP_PRUNE_AGE` minutes, deleting activity older than
 `APP_ACTIVITY_PRUNE_DAYS` days) runs inside Phoenix, so no cron job or queue
 worker is needed.
 
+## Domain manager
+
+Under **Admin → Domains**, connect a domain that uses Cloudflare with an API
+token (Zone:Read and DNS:Edit for that zone). You can then edit its DNS
+records from the panel, and server owners get a **Domains** tab where they
+can link a subdomain such as `survival.example.com` to their server. Phoenix
+creates an A, AAAA or CNAME record for the server's allocation and,
+optionally, a Minecraft (`_minecraft._tcp`) or TeamSpeak SRV record so
+players can join without typing the port. Every five minutes it updates the
+records when a server's address changes and removes them when a server is
+deleted. Subusers need the allocation permissions. The admin page also sets
+how many domains a server may have, or turns the tab off.
+
+| Server domains | DNS records |
+|---|---|
+| ![Domains](docs/screenshots/domains.png) | ![DNS records](docs/screenshots/admin-domains.png) |
+
 ## Goals
 
 - **Drop-in compatible.** Uses your existing Pterodactyl MySQL/MariaDB

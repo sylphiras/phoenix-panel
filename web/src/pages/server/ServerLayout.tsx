@@ -18,6 +18,7 @@ interface ServerResponse extends Item<Server> {
 export function ServerLayout() {
   const { t } = useTranslation('server')
   const { t: tm } = useTranslation('monitoring')
+  const { t: td } = useTranslation('domains')
   const { id = '' } = useParams()
   const location = useLocation()
   const extRoutes = useExtensionRoutes('server')
@@ -48,6 +49,7 @@ export function ServerLayout() {
     { to: 'users', label: t('tabs.users'), show: can('user.read') },
     { to: 'backups', label: t('tabs.backups'), show: can('backup.read') && server.feature_limits.backups !== 0 },
     { to: 'network', label: t('tabs.network'), show: can('allocation.read') },
+    { to: 'domains', label: td('tabs.server'), show: !!site?.features.domains && can('allocation.read') },
     { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
     { to: 'version', label: t('tabs.version'), show: !!site?.features.version_switcher && can('startup.read') && isMinecraftJava(server) },
     { to: 'settings', label: t('tabs.settings'), show: true },

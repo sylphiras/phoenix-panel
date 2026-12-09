@@ -31,12 +31,15 @@ const AdminMountView = lazy(() => import('./pages/admin/Mounts').then((m) => ({ 
 const AdminSettings = lazy(() => import('./pages/admin/Settings').then((m) => ({ default: m.AdminSettings })))
 const AdminExtensions = lazy(() => import('./pages/admin/Extensions').then((m) => ({ default: m.AdminExtensions })))
 const AdminExtensionView = lazy(() => import('./pages/admin/Extensions').then((m) => ({ default: m.AdminExtensionView })))
+const AdminDomains = lazy(() => import('./pages/admin/Domains').then((m) => ({ default: m.AdminDomains })))
+const AdminZoneRecords = lazy(() => import('./pages/admin/Domains').then((m) => ({ default: m.AdminZoneRecords })))
 const AdminUsers = lazy(() => import('./pages/admin/Users').then((m) => ({ default: m.AdminUsers })))
 const Alerts = lazy(() => import('./pages/server/Alerts').then((m) => ({ default: m.Alerts })))
 const Graphs = lazy(() => import('./pages/server/Graphs').then((m) => ({ default: m.Graphs })))
 const Activity = lazy(() => import('./pages/server/Activity').then((m) => ({ default: m.Activity })))
 const Backups = lazy(() => import('./pages/server/Backups').then((m) => ({ default: m.Backups })))
 const Console = lazy(() => import('./pages/server/Console').then((m) => ({ default: m.Console })))
+const Domains = lazy(() => import('./pages/server/Domains').then((m) => ({ default: m.Domains })))
 const Databases = lazy(() => import('./pages/server/Databases').then((m) => ({ default: m.Databases })))
 const Files = lazy(() => import('./pages/server/Files').then((m) => ({ default: m.Files })))
 const Network = lazy(() => import('./pages/server/Network').then((m) => ({ default: m.Network })))
@@ -70,6 +73,7 @@ const router = createBrowserRouter([
           { path: 'users', element: <Users /> },
           { path: 'backups', element: <Backups /> },
           { path: 'network', element: <Network /> },
+          { path: 'domains', element: <Domains /> },
           { path: 'startup', element: <Startup /> },
           { path: 'settings', element: <Settings /> },
           { path: 'split', element: <Split /> },
@@ -107,6 +111,8 @@ const router = createBrowserRouter([
           { path: 'databases', element: <AdminDatabases /> },
           { path: 'mounts', element: <AdminMounts /> },
           { path: 'mounts/:mountId', element: <AdminMountView /> },
+          { path: 'domains', element: <AdminDomains /> },
+          { path: 'domains/:zoneId', element: <AdminZoneRecords /> },
           { path: 'api', element: <AdminApiKeys /> },
           { path: 'settings', element: <AdminSettings /> },
           { path: 'extensions', element: <AdminExtensions /> },

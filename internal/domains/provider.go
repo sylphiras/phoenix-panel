@@ -2,6 +2,7 @@ package domains
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -67,7 +69,8 @@ func NewProvider(id, credential, baseURL string, client *http.Client) (Provider,
 	switch id {
 	case "cloudflare":
 		if baseURL == "" {
-			baseURL = "https://api.cloudflare.com/client/v4"
+			// The environment can point Phoenix at a proxy or a test API.
+			baseURL = cmp.Or(os.Getenv("PHOENIX_CLOUDFLARE_API_URL"), "https://api.cloudflare.com/client/v4")
 		}
 		return &Cloudflare{Token: credential, BaseURL: strings.TrimRight(baseURL, "/"), Client: client}, nil
 	}
