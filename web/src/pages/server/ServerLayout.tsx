@@ -6,6 +6,7 @@ import { useSite } from '../../lib/site'
 import type { Server } from '../../lib/types'
 import { useUser } from '../../lib/user'
 import { ServerContext } from './context'
+import { isMinecraftJava } from './minecraft'
 import { Slot } from '../../extensions/Slot'
 import { extensionPath, useExtensionRoutes } from '../../extensions/registry'
 import { serverPages } from '../../extensions/slots'
@@ -46,6 +47,7 @@ export function ServerLayout() {
     { to: 'backups', label: t('tabs.backups'), show: can('backup.read') && server.feature_limits.backups !== 0 },
     { to: 'network', label: t('tabs.network'), show: can('allocation.read') },
     { to: 'startup', label: t('tabs.startup'), show: can('startup.read') },
+    { to: 'version', label: t('tabs.version'), show: !!site?.features.version_switcher && can('startup.read') && isMinecraftJava(server) },
     { to: 'settings', label: t('tabs.settings'), show: true },
     { to: 'split', label: t('tabs.split'), show: !!site?.features.server_splitting && (q.data.meta.is_server_owner || !!user?.admin) },
     { to: 'activity', label: t('tabs.activity'), show: can('activity.read') },
