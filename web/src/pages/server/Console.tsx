@@ -7,6 +7,7 @@ import { bytes, uptime } from '../../lib/format'
 import { useSite } from '../../lib/site'
 import { useServer } from './context'
 import { Slot } from '../../extensions/Slot'
+import { ConsoleGraphs } from './ConsoleGraphs'
 
 export interface Stats {
   memory_bytes: number
@@ -167,29 +168,35 @@ export function Console() {
     ) : null
   const pct = (v: number, max: number) => (max > 0 ? Math.min(100, (v / max) * 100) : 0)
   const mib = 1024 * 1024
-  // Compact stat tiles, like Pterodactyl's console page.
-  const tiles: { label: string; value: ReactNode; limit?: string; fill?: number; side?: boolean }[] = [
-    { label: t('console.address'), value: alloc ? <Copyable value={`${alloc.ip_alias ?? alloc.ip}:${alloc.port}`} /> : '–', side: true },
-    { label: t('console.uptime'), value: s && s.uptime > 0 ? uptime(s.uptime) : '–', side: true },
+  const offline = state === 'offline' || !s
+  // Pterodactyl's stat blocks: an icon tinted by how close the server is to
+  // its limit, the figure, and the limit beside it.
+  const blocks: { label: string; icon: string; value: ReactNode; limit?: string; fill?: number }[] = [
+    { label: t('console.address'), icon: icons.address, value: alloc ? <Copyable value={`${alloc.ip_alias ?? alloc.ip}:${alloc.port}`} /> : '–' },
+    { label: t('console.uptime'), icon: icons.uptime, value: s && s.uptime > 0 && !offline ? uptime(s.uptime) : t('console.offline') },
     {
-      label: t('stats.cpu'),
-      value: s ? `${s.cpu_absolute.toFixed(1)}%` : '–',
+      label: t('console.cpuLoad'),
+      icon: icons.cpu,
+      value: offline ? t('console.offline') : `${s.cpu_absolute.toFixed(2)}%`,
       limit: server.limits.cpu ? `${server.limits.cpu}%` : '∞',
-      fill: s ? pct(s.cpu_absolute, server.limits.cpu) : undefined,
+      fill: offline ? undefined : pct(s.cpu_absolute, server.limits.cpu),
     },
     {
       label: t('stats.memory'),
-      value: s ? bytes(s.memory_bytes) : '–',
+      icon: icons.memory,
+      value: offline ? t('console.offline') : bytes(s.memory_bytes),
       limit: server.limits.memory ? bytes(server.limits.memory * mib) : '∞',
-      fill: s ? pct(s.memory_bytes, server.limits.memory * mib) : undefined,
+      fill: offline ? undefined : pct(s.memory_bytes, server.limits.memory * mib),
     },
     {
       label: t('stats.disk'),
+      icon: icons.disk,
       value: s ? bytes(s.disk_bytes) : '–',
       limit: server.limits.disk ? bytes(server.limits.disk * mib) : '∞',
       fill: s ? pct(s.disk_bytes, server.limits.disk * mib) : undefined,
     },
-    { label: t('console.network'), value: s ? `↓ ${bytes(s.network.rx_bytes)}  ↑ ${bytes(s.network.tx_bytes)}` : '–', side: true },
+    { label: t('console.inbound'), icon: icons.down, value: offline ? t('console.offline') : bytes(s.network.rx_bytes) },
+    { label: t('console.outbound'), icon: icons.up, value: offline ? t('console.offline') : bytes(s.network.tx_bytes) },
   ]
 
   return (
@@ -206,8 +213,8 @@ export function Console() {
         </div>
       </div>
       {c.error && <p className="text-xs text-rose-400">{c.error}</p>}
-      <div className="grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-        <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-ink-950">
+      <div className="grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.06] bg-ink-950">
           <div
             ref={out}
             style={{ height: fit }}
@@ -222,8 +229,8 @@ export function Console() {
             )}
           </div>
           {can('control.console') && (
-            <form ref={form} onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] px-3 py-1.5 sm:px-4">
-              <span className="font-mono text-ember-500">$</span>
+            <form ref={form} onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] bg-white/[0.02] px-3 py-1.5 sm:px-4">
+              <span className="font-mono text-ember-500">&gt;</span>
               <input
                 value={command}
                 onChange={(e) => setCommand(e.target.value)}
@@ -254,27 +261,49 @@ export function Console() {
             </form>
           )}
         </div>
-        <dl className="grid grid-cols-3 content-start gap-2 max-lg:order-first lg:grid-cols-1">
-          {tiles.map((tile) => (
-            <div key={tile.label} className={`glass min-w-0 rounded-xl px-3 py-2 ${tile.side ? 'max-lg:hidden' : ''}`}>
-              <dt className="flex justify-between gap-2 text-[11px] text-zinc-500">
-                <span>{tile.label}</span>
-                {tile.limit && <span className="truncate max-sm:hidden">/ {tile.limit}</span>}
-              </dt>
-              <dd className="mt-0.5 truncate text-sm text-zinc-100 tabular-nums">{tile.value}</dd>
-              {tile.fill !== undefined && (
-                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.06]">
-                  <div className={`h-full rounded-full ${tile.fill > 90 ? 'bg-rose-500' : 'phoenix-gradient'}`} style={{ width: `${tile.fill}%` }} />
-                </div>
-              )}
+        {/* Two columns under the console on phones, a column beside it on wide screens. */}
+        <dl className="grid grid-cols-2 content-start gap-2 md:grid-cols-4 lg:grid-cols-1 lg:gap-3">
+          {blocks.map((b, i) => (
+            <div key={b.label} className={`glass flex min-w-0 items-center gap-3 rounded-xl p-3 ${i === 0 ? 'col-span-2 md:col-span-1' : ''}`}>
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${tint(b.fill, offline && i > 1 && i !== 4)}`}>
+                <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d={b.icon} />
+                </svg>
+              </span>
+              <div className="min-w-0 flex-1">
+                <dt className="truncate text-[11px] text-zinc-500">{b.label}</dt>
+                <dd className="truncate text-sm text-zinc-100 tabular-nums">
+                  {b.value}
+                  {b.limit && <span className="text-xs text-zinc-500"> / {b.limit}</span>}
+                </dd>
+              </div>
             </div>
           ))}
         </dl>
       </div>
+      {!blocked && <ConsoleGraphs stats={c.stats} server={server} />}
     </div>
   )
 }
 
+const icons = {
+  address: 'M12 3v6M5 21v-4a2 2 0 012-2h10a2 2 0 012 2v4M12 15V9M8 9h8',
+  uptime: 'M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+  cpu: 'M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
+  memory: 'M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M6 16v3M18 16v3',
+  disk: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3V6zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  down: 'M12 4v14m0 0l-5-5m5 5l5-5M5 20h14',
+  up: 'M12 20V6m0 0l-5 5m5-5l5 5M5 4h14',
+}
+
+/** The stat block icon colour: red near the limit, amber when high, grey offline. */
+function tint(fill: number | undefined, off: boolean) {
+  if (off) return 'bg-white/[0.04] text-zinc-500'
+  if (fill === undefined) return 'bg-ember-500/15 text-ember-400'
+  if (fill >= 90) return 'bg-rose-500/20 text-rose-300'
+  if (fill >= 70) return 'bg-amber-400/15 text-amber-300'
+  return 'bg-emerald-500/15 text-emerald-300'
+}
 
 /**
  * Sizes the console output so the console, including its command line, ends

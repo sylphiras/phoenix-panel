@@ -409,18 +409,40 @@ function MobileTabs({ items }: { items: TabItem[] }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
+  const strip = useRef<HTMLDivElement>(null)
+  // Keep the current section's tab in view, as the strip scrolls sideways.
+  useEffect(() => {
+    const el = strip.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (el && strip.current) strip.current.scrollLeft = el.offsetLeft - strip.current.clientWidth / 2 + el.offsetWidth / 2
+  }, [current?.to])
   return (
-    <div className="mb-3 md:hidden">
+    // Phones get Pterodactyl's sideways-scrolling row of section tabs, plus a
+    // button that opens every section in a sheet.
+    <div className="-mx-4 mb-3 flex items-stretch border-b border-white/[0.06] md:hidden">
+      <div ref={strip} className="flex min-w-0 flex-1 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {items.map((i) => (
+          <NavLink
+            key={i.to}
+            to={i.to}
+            end={i.end}
+            aria-current={i === current ? 'page' : undefined}
+            className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm whitespace-nowrap transition-colors ${
+              i === current ? 'border-ember-500 font-medium text-white' : 'border-transparent text-zinc-400 active:text-zinc-200'
+            }`}
+          >
+            {i.label}
+          </NavLink>
+        ))}
+      </div>
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${t('nav.sections')}: ${current?.label ?? items[0]?.label ?? ''}`}
         onClick={() => setOpen(true)}
-        className="glass flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-4 text-start"
+        className="flex w-12 shrink-0 items-center justify-center border-s border-white/[0.06] text-zinc-400 active:text-white"
       >
-        <span className="min-w-0 truncate text-sm font-medium text-white">{current?.label ?? items[0]?.label}</span>
-        <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-zinc-400" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" />
         </svg>
       </button>
