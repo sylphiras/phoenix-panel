@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { ThemeSwitcher } from './ThemeSwitcher'
 import { Logo } from './Logo'
+import { Footer } from './Footer'
 import { Slot } from '../extensions/Slot'
 
 export const inputClass =
@@ -12,9 +13,9 @@ export const buttonClass =
 
 export function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
+    <div className="relative flex min-h-screen flex-col items-center overflow-hidden px-4">
       <div className="phoenix-gradient pointer-events-none absolute -top-40 left-1/2 size-[36rem] -translate-x-1/2 rounded-full opacity-20 blur-3xl" />
-      <div className="relative flex w-full max-w-sm flex-col gap-4">
+      <div className="relative my-auto flex w-full max-w-sm flex-col gap-4 pt-12 pb-6">
         <Slot name="auth.before" />
         <div className="glass relative w-full rounded-3xl p-8 shadow-2xl shadow-black/40 light:shadow-black/[0.06]">
           <Logo size={36} />
@@ -24,9 +25,12 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
         </div>
         <Slot name="auth.after" />
       </div>
-      <div className="absolute bottom-6 flex items-center gap-3">
-        <ThemeSwitcher />
-        <LanguageSwitcher />
+      <div className="relative flex flex-col items-center gap-1 pb-[env(safe-area-inset-bottom)]">
+        <div className="flex items-center gap-3">
+          <ThemeSwitcher />
+          <LanguageSwitcher />
+        </div>
+        <Footer className="py-3" />
       </div>
     </div>
   )

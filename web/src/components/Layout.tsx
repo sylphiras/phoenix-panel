@@ -5,6 +5,7 @@ import { HealthBadge } from './HealthBadge'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { ThemeSwitcher } from './ThemeSwitcher'
 import { Logo } from './Logo'
+import { Footer } from './Footer'
 import { logout } from '../lib/auth'
 import { UserProvider, useUser } from '../lib/user'
 import { useSite } from '../lib/site'
@@ -198,12 +199,14 @@ export function Layout() {
           </header>
           <main
             key={location.pathname.split('/').slice(0, 3).join('/')}
-            className="flex-1 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-10 md:py-8"
+            className="flex-1 px-4 pt-4 pb-4 md:px-10 md:py-8"
           >
             <Suspense fallback={<Loading />}>
               <Outlet />
             </Suspense>
           </main>
+          {/* On phones the footer clears the bottom bar. */}
+          <Footer className="border-t border-tint/[0.06] max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]" />
         </div>
       </div>
       <BottomNav onMenu={() => setOpen((o) => !o)} menuOpen={open} />

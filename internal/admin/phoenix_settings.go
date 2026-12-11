@@ -22,6 +22,9 @@ import (
 // KeyLogoURL is an optional logo shown instead of the default one.
 const KeyLogoURL = "phoenix:branding:logo_url"
 
+// KeyDonateURL is an optional donation page linked from every page's footer.
+const KeyDonateURL = "phoenix:donations:url"
+
 func boolRule() string { return "sometimes|required|in:true,false" }
 
 // phoenixRules lists every Phoenix setting with its validation rule.
@@ -29,6 +32,7 @@ func phoenixRules() api.Rules {
 	rules := api.Rules{
 		{Field: KeyLogoURL, Rules: "sometimes|nullable|string|max:500"},
 		{Field: theme.KeyFaviconURL, Rules: "sometimes|nullable|string|max:500"},
+		{Field: KeyDonateURL, Rules: "sometimes|nullable|string|max:500"},
 		{Field: theme.KeyDefaultMode, Rules: "sometimes|required|in:" + strings.Join(theme.Modes, ",")},
 		{Field: sso.KeyLinkByEmail, Rules: boolRule()},
 		{Field: sso.KeyRegister, Rules: boolRule()},
@@ -80,6 +84,7 @@ func phoenixRules() api.Rules {
 func phoenixAttributes() map[string]string {
 	a := map[string]string{
 		KeyLogoURL:               "Logo URL",
+		KeyDonateURL:             "Donation link",
 		sso.KeyLinkByEmail:       "Link accounts by email",
 		sso.KeyRegister:          "Create accounts on first sign-in",
 		splits.KeyEnabled:        "Server splitting",
@@ -177,6 +182,9 @@ func (h *Handler) updatePhoenixSettings(w http.ResponseWriter, r *http.Request) 
 		}
 		if k == mcversions.KeyCatalogURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") {
 			return fieldError(k, "The Version catalog URL must be a full URL.")
+		}
+		if k == KeyDonateURL && s != "" && !strings.HasPrefix(s, "https://") && !strings.HasPrefix(s, "http://") {
+			return fieldError(k, "The Donation link must be a full URL.")
 		}
 		if (k == KeyLogoURL || k == theme.KeyFaviconURL) && !theme.ValidURL(s) {
 			return fieldError(k, "The "+phoenixAttributes()[k]+" must be a full URL or start with /.")

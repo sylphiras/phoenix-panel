@@ -332,6 +332,20 @@ internal/webui/         embeds the built frontend
 web/                    React + TypeScript frontend
 ```
 
+## Donations
+
+Phoenix is free and open source. If it saves you time, starring the
+repository, reporting bugs and sending pull requests all help keep it going.
+
+**Collecting donations on your panel.** In **Admin > Settings > Donations**,
+paste a link to your donation page (Ko-fi, Patreon, PayPal, GitHub Sponsors or
+any other full URL). A **Donate** link then appears in the footer of every
+page, next to the panel name. Leave the field empty to hide it.
+
+Every page shows a footer reading `© 2026 - <current year> <panel name>`. The
+panel name follows the name set in the admin area and always links to this
+repository, so people can find the source code.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). The baseline schema is derived from the

@@ -19,6 +19,8 @@ declare global {
 export interface SiteConfig {
   name: string
   logo_url: string
+  /** Optional donation page linked from the footer. */
+  donate_url?: string
   theme: Theme
   recaptcha: { enabled: boolean; site_key: string }
   sso: { id: string; name: string }[]
