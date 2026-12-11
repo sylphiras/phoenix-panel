@@ -1014,6 +1014,12 @@ if [ -n "$HAD_BINARY" ] && [ -f "$ENV_FILE" ] && [ -z "$MODE" ]; then
   phx migrate
   nginx_add_collab
   systemctl restart "$SERVICE"
+  listen=$(env_value PHOENIX_LISTEN "$ENV_FILE")
+  port=${listen##*:}
+  if ! wait_healthy "${port:-8080}"; then
+    warn "Phoenix did not answer on port ${port:-8080} after the update; see 'journalctl -u $SERVICE -n 50'"
+    exit 1
+  fi
   ok "Phoenix updated and restarted"
   [ "$DEMO" = yes ] && setup_demo
   exit 0
