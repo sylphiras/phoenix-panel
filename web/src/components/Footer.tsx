@@ -18,15 +18,13 @@ const linkClass = 'text-zinc-400 underline-offset-2 transition-colors hover:text
 
 /**
  * The notice at the bottom of every page: "© 2026 - <this year> <panel name>",
- * with the name linking to the open source code, a permanent link to donate
- * to the Phoenix project, and an optional Donate link for this panel set in
- * the admin area. It is always shown and has no setting to hide it.
+ * with the name linking to the open source code, and a permanent link to
+ * donate to the Phoenix project. It is always shown and cannot be hidden.
  */
 export function Footer({ className = '' }: { className?: string }) {
   const { t } = useTranslation()
   const site = useSite()
   const name = site?.name || t('appName')
-  const donate = site?.donate_url
   const [year] = useState(thisYear)
   return (
     <footer className={`px-4 py-4 text-center text-xs text-zinc-500 ${className}`}>
@@ -38,14 +36,6 @@ export function Footer({ className = '' }: { className?: string }) {
       <a href={PROJECT_DONATE_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
         {t('footer.supportPhoenix')}
       </a>
-      {donate && (
-        <>
-          {' · '}
-          <a href={donate} target="_blank" rel="noopener noreferrer" className={linkClass}>
-            {t('footer.donate')}
-          </a>
-        </>
-      )}
     </footer>
   )
 }

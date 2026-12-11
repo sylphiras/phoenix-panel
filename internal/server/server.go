@@ -469,7 +469,6 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 	out := struct {
 		Name          string      `json:"name"`
 		LogoURL       string      `json:"logo_url"`
-		DonateURL     string      `json:"donate_url"`
 		Theme         theme.Theme `json:"theme"`
 		Version       string      `json:"version"`
 		DefaultLocale string      `json:"default_locale"`
@@ -486,7 +485,6 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		out.Name = s.settings.Get(ctx, "app:name")
 		out.LogoURL = s.settings.Get(ctx, admin.KeyLogoURL)
-		out.DonateURL = s.settings.Get(ctx, admin.KeyDonateURL)
 		out.Theme = theme.Load(ctx, s.settings)
 		out.DefaultLocale = s.settings.Get(ctx, "app:locale")
 		out.Recaptcha = recaptcha{s.settings.Bool(ctx, "recaptcha:enabled"), s.settings.Get(ctx, "recaptcha:website_key")}
