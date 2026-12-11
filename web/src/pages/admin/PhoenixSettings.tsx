@@ -6,7 +6,7 @@ import { api, useAction, useQuery } from '../../lib/api'
 import { P } from './common'
 import { Webhooks } from '../../components/Webhooks'
 
-// Phoenix-only settings: branding, sign-in providers, server splitting,
+// Phoenix-only settings: sign-in providers, server splitting,
 // node health and the version switcher (/api/phoenix/admin/settings/phoenix).
 
 type Values = Record<string, string>
@@ -19,7 +19,7 @@ interface Response {
   }
 }
 
-type Section = 'branding' | 'sso' | 'splitting' | 'nodes' | 'versions' | 'monitoring'
+type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'monitoring'
 
 const consoles: Record<string, string> = {
   discord: 'https://discord.com/developers/applications',
@@ -43,11 +43,11 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
   const bool = (k: string) => f[k] === 'true'
   const toggle = (k: string, label: string) => <Toggle checked={bool(k)} onChange={(v) => setF({ ...f, [k]: String(v) })} label={label} />
   const prefixes = {
-    branding: ['phoenix:branding:'],
     sso: ['phoenix:sso:'],
     splitting: ['phoenix:split:'],
     nodes: ['phoenix:node_health:'],
     versions: ['phoenix:versions:'],
+    drive: ['phoenix:drive:'],
     monitoring: ['phoenix:stats:', 'phoenix:alerts:'],
   }[section]
 
@@ -79,20 +79,6 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
   )
 
   let body: ReactNode = null
-  if (section === 'branding') {
-    body = (
-      <Card title={t('settings.branding.title')}>
-        <div className="space-y-4">
-          <p className="text-sm text-zinc-400">{t('settings.branding.hint')}</p>
-          <Field label={t('settings.branding.logo')} hint={t('settings.branding.logoHint')}>
-            <Input value={f['phoenix:branding:logo_url'] ?? ''} onChange={set('phoenix:branding:logo_url')} placeholder="https://example.com/logo.svg" />
-          </Field>
-          {footer}
-        </div>
-      </Card>
-    )
-  }
-
   if (section === 'sso') {
     body = (
       <div className="space-y-6">
@@ -136,7 +122,7 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
                   <Field label={t('settings.sso.callback')} hint={t('settings.sso.callbackHint')}>
                     <Input value={f[k('callback_url')] ?? ''} onChange={set(k('callback_url'))} placeholder={p.default_callback} />
                   </Field>
-                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-zinc-400">
+                  <div className="rounded-xl border border-tint/[0.06] bg-tint/[0.02] p-3 text-xs text-zinc-400">
                     <p className="mb-1">{t('settings.sso.redirectUri', { provider: p.name })}</p>
                     <div className="break-all [&>button]:text-start">
                       <Copyable value={callback} />
@@ -219,6 +205,18 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
           <Field label={t('settings.versions.catalog')} hint={t('settings.versions.catalogHint')}>
             <Input value={f['phoenix:versions:catalog_url'] ?? ''} onChange={set('phoenix:versions:catalog_url')} placeholder="https://versions.mcjars.app" />
           </Field>
+          {footer}
+        </div>
+      </Card>
+    )
+  }
+  if (section === 'drive') {
+    body = (
+      <Card title={t('settings.drive.title')}>
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">{t('settings.drive.hint')}</p>
+          {toggle('phoenix:drive:enabled', t('settings.drive.enabled'))}
+          <p className="text-xs text-zinc-500">{t('settings.drive.note')}</p>
           {footer}
         </div>
       </Card>
