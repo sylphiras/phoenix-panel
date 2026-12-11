@@ -477,7 +477,7 @@
     },
     "donations": {
       "title": "Donations",
-      "hint": "Adds a Donate link to the footer on every page, so people can support this panel. Leave it empty to hide the link.",
+      "hint": "Adds a Donate link for this panel to the footer on every page, next to the permanent Support Phoenix link. Leave it empty to hide your link.",
       "url": "Donation link",
       "urlHint": "A full URL, such as your Ko-fi, Patreon, PayPal or GitHub Sponsors page."
     }
