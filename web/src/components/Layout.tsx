@@ -206,7 +206,7 @@ export function Layout() {
             </Suspense>
           </main>
           {/* On phones the footer clears the bottom bar. */}
-          <Footer className="border-t border-white/[0.06] max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]" />
+          <Footer className="border-t border-tint/[0.06] max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]" />
         </div>
       </div>
       <BottomNav onMenu={() => setOpen((o) => !o)} menuOpen={open} />
