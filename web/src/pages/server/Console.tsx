@@ -4,6 +4,7 @@ import { stateTone } from '../../components/ServerCard'
 import { Badge, Button, Copyable, Modal } from '../../components/ui'
 import { parseLine, type Segment, type Style } from '../../lib/ansi'
 import { api } from '../../lib/api'
+import i18n from '../../i18n'
 import { bytes, uptime } from '../../lib/format'
 import { useSite } from '../../lib/site'
 import { useServer } from './context'
@@ -99,11 +100,13 @@ export function useConsole(base: string, enabled: boolean) {
         if (closed) return
         const ws = new WebSocket(url)
         socket.current = ws
+        let authed = false
         ws.onopen = () => ws.send(JSON.stringify({ event: 'auth', args: [jwt] }))
         ws.onmessage = async (msg) => {
           const { event, args = [] } = JSON.parse(msg.data as string) as { event: string; args?: string[] }
           switch (event) {
             case 'auth success':
+              authed = true
               attempt = 0
               setConnected(true)
               setError(undefined)
@@ -167,6 +170,17 @@ export function useConsole(base: string, enabled: boolean) {
         ws.onclose = () => {
           if (socket.current === ws) socket.current = null
           setConnected(false)
+          // Closed before Wings accepted us: the browser could not reach
+          // Wings (down, firewalled, bad certificate or a refused origin).
+          if (!authed && !closed) {
+            let host = url
+            try {
+              host = new URL(url).host
+            } catch {
+              // Keep the raw address.
+            }
+            setError(i18n.t('server:console.wingsUnreachable', { host }))
+          }
           schedule()
         }
       } catch (e) {
