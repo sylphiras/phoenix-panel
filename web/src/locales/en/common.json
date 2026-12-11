@@ -63,7 +63,7 @@
   },
   "demoBanner": "This is a public demo: you can look around, but changes are turned off.",
   "footer": {
-    "donate": "Donate",
-    "source": "Source code on GitHub"
+    "source": "Source code on GitHub",
+    "supportPhoenix": "Support Phoenix"
   }
 }

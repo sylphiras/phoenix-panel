@@ -334,17 +334,14 @@ web/                    React + TypeScript frontend
 
 ## Donations
 
-Phoenix is free and open source. If it saves you time, starring the
-repository, reporting bugs and sending pull requests all help keep it going.
-
-**Collecting donations on your panel.** In **Admin > Settings > Donations**,
-paste a link to your donation page (Ko-fi, Patreon, PayPal, GitHub Sponsors or
-any other full URL). A **Donate** link then appears in the footer of every
-page, next to the panel name. Leave the field empty to hide it.
+Phoenix is free and open source. If it saves you time, you can support its
+development by donating at **[cash.app/$IrisAkela](https://cash.app/$IrisAkela)**.
+Starring the repository, reporting bugs and sending pull requests help too.
 
 Every page shows a footer reading `© 2026 - <current year> <panel name>`. The
 panel name follows the name set in the admin area and always links to this
-repository, so people can find the source code.
+repository, so people can find the source code. Next to it, a permanent
+**Support Phoenix** link points to the donation page above.
 
 ## License
 

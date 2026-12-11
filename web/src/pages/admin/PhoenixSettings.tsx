@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { SsoIcon } from '../../components/SsoIcon'
 import { Button, Card, Copyable, ErrorText, Field, Input, Loading, SuccessText, Toggle } from '../../components/ui'
 import { api, useAction, useQuery } from '../../lib/api'
-import { refreshSite } from '../../lib/site'
 import { P } from './common'
 import { Webhooks } from '../../components/Webhooks'
 
@@ -20,7 +19,7 @@ interface Response {
   }
 }
 
-type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'monitoring' | 'donations'
+type Section = 'sso' | 'splitting' | 'nodes' | 'versions' | 'drive' | 'monitoring'
 
 const consoles: Record<string, string> = {
   discord: 'https://discord.com/developers/applications',
@@ -50,7 +49,6 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
     versions: ['phoenix:versions:'],
     drive: ['phoenix:drive:'],
     monitoring: ['phoenix:stats:', 'phoenix:alerts:'],
-    donations: ['phoenix:donations:'],
   }[section]
 
   const save = async () => {
@@ -65,8 +63,6 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
       setSaved(true)
       setSecrets({})
       await reload()
-      // The footer's donation link comes from the public site config.
-      if (section === 'donations') await refreshSite().catch(() => undefined)
     }
   }
 
@@ -221,19 +217,6 @@ function Form({ section, data, reload }: { section: Section; data: Response['dat
           <p className="text-sm text-zinc-400">{t('settings.drive.hint')}</p>
           {toggle('phoenix:drive:enabled', t('settings.drive.enabled'))}
           <p className="text-xs text-zinc-500">{t('settings.drive.note')}</p>
-          {footer}
-        </div>
-      </Card>
-    )
-  }
-  if (section === 'donations') {
-    body = (
-      <Card title={t('settings.donations.title')}>
-        <div className="space-y-4">
-          <p className="text-sm text-zinc-400">{t('settings.donations.hint')}</p>
-          <Field label={t('settings.donations.url')} hint={t('settings.donations.urlHint')}>
-            <Input type="url" value={f['phoenix:donations:url'] ?? ''} onChange={set('phoenix:donations:url')} placeholder="https://ko-fi.com/yourname" />
-          </Field>
           {footer}
         </div>
       </Card>

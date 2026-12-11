@@ -369,8 +369,7 @@
       "splitting": "Server splitting",
       "nodes": "Node health",
       "versions": "Version switcher",
-      "drive": "Mount as drive",
-      "donations": "Donations"
+      "drive": "Mount as drive"
     },
     "appearance": {
       "presets": "Presets",
@@ -474,12 +473,6 @@
       "hint": "Lets users open a server's files as a network drive on Windows, macOS and Linux. The panel serves the files over WebDAV at /dav/ and passes reads and writes to Wings, like the file manager. Users sign in with drive passwords they make per server, never their panel password.",
       "enabled": "Allow mounting servers as a drive",
       "note": "Users need the SFTP permission on a server to mount it, and their file permissions apply to everything they do. Windows only connects over HTTPS. Turning this off stops all drives straight away; existing drive passwords are kept for when it is turned back on."
-    },
-    "donations": {
-      "title": "Donations",
-      "hint": "Adds a Donate link to the footer on every page, so people can support this panel. Leave it empty to hide the link.",
-      "url": "Donation link",
-      "urlHint": "A full URL, such as your Ko-fi, Patreon, PayPal or GitHub Sponsors page."
     }
   },
   "extensions": {
